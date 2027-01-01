@@ -1,10 +1,9 @@
 import * as THREE from 'three'
 import { tint } from './assembler.js'
-import { box, column, ellipsoid, panel, sheet, sweep } from './geometry.js'
+import { EYE, FACE, SKULL } from './faceMap.js'
+import { box, column, ellipsoid, panel, sheet, strands, sweep } from './geometry.js'
 
 // Piezas de la cabeza. El origen está en su centro y la cara mira a -z.
-const SKULL = { x: 0.076, y: 0.108, z: 0.094 }
-const EYE = { x: 0.03, y: 0.016 }
 
 const near = (value, center, width) => Math.exp(-(((value - center) / width) ** 2))
 const ramp = (value, from, to) => {
@@ -13,7 +12,7 @@ const ramp = (value, from, to) => {
 }
 
 // Esculpe una cara: lleva cada punto de una esfera de radio 1 a su sitio en la cabeza.
-function sculpt(nx, ny, nz, { jaw, brow, nose }) {
+function sculpt(nx, ny, nz, { jaw, brow, nose, socket = 1 }) {
   let [x, y, z] = [nx * SKULL.x, ny * SKULL.y, nz * SKULL.z]
   const front = ramp(-nz, 0.15, 0.85)
   const low = Math.max(-ny, 0)
@@ -21,7 +20,7 @@ function sculpt(nx, ny, nz, { jaw, brow, nose }) {
   z += low * low * (nz > 0 ? -0.03 : -0.012)
   const side = Math.abs(x)
   let out = 0
-  out -= near(side, EYE.x, 0.016) * near(y, EYE.y, 0.011) * 0.011
+  out -= near(side, EYE.x, 0.016) * near(y, EYE.y, 0.011) * 0.011 * socket
   out += near(y, EYE.y + 0.02, 0.008) * ramp(0.06 - side, 0, 0.03) * 0.004 * brow
   out += near(x, 0, 0.0085 + (EYE.y - y) * 0.08) * ramp(y, -0.03, -0.018) * ramp(-y, -0.03, 0.014) * 0.019 * nose
   out += near(side, 0.009, 0.006) * near(y, -0.02, 0.007) * 0.005
@@ -40,6 +39,19 @@ function headGeometry(face) {
   }
   geometry.computeVertexNormals()
   return geometry.toNonIndexed()
+}
+
+// La misma cabeza, con la foto de la cara proyectada de frente. La nuca toma el borde,
+// que es piel lisa.
+function photoHead(face) {
+  const geometry = headGeometry(face)
+  const { position, uv } = geometry.attributes
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)]
+    const u = z > 0 ? Math.sign(-x) * 0.5 : -x / FACE.width
+    uv.setXY(i, 0.5 + u, (y - FACE.bottom) / (FACE.top - FACE.bottom))
+  }
+  return geometry
 }
 
 // Capa pegada a la cabeza: pelo, barba, pasamontañas… depth(x, y, z) dice cuántos metros
@@ -160,8 +172,68 @@ const HATS = {
   },
 }
 
+// Mechón que nace grueso y acaba en punta.
+const lock = (points, size) => strands(
+  sweep(points, (t) => size * Math.min(0.45 + t * 3, 1) * (1 - t ** 2.5 * 0.85), { wide: 1.3, steps: 14, radial: 7 }),
+)
+
 const HAIR = {
   short() {},
+  // Tupé: mechones que salen de la frente hacia arriba y atrás.
+  quiff(add) {
+    for (let row = 0; row < 4; row++) {
+      const count = 9 - row
+      for (let i = 0; i < count; i++) {
+        const s = (i / (count - 1)) * 2 - 1
+        const jitter = Math.sin(i * 12.9 + row * 78.2)
+        const [x, z] = [s * (0.066 - row * 0.004), -0.078 + row * 0.036 + Math.abs(s) ** 2 * 0.03]
+        const y = 0.1 - Math.abs(s) ** 2.4 * 0.045 - (row === 0 ? 0.026 : 0) + (row === 1 ? 0.004 : 0)
+        const rise = 0.03 - row * 0.006 + jitter * 0.005
+        add('hair', lock([
+          [x * 0.94, y - 0.012, z], [x + jitter * 0.004, y + rise * 0.75, z - 0.008 + row * 0.006],
+          [x + jitter * 0.008 + 0.004, y + rise, z + 0.026], [x * 0.98 + jitter * 0.012, y + rise * 0.6, z + 0.062],
+        ], 0.0145 - row * 0.0012))
+      }
+    }
+  },
+  // Raya en medio, con los mechones cayendo a cada lado de la frente.
+  curtains(add) {
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 8; i++) {
+        const t = i / 7
+        const z = -0.088 + t * 0.12
+        const jitter = Math.sin(i * 9.7 + side * 3) * 0.004
+        const drop = 0.018 - t * 0.012 + jitter * 2
+        add('hair', lock([
+          [side * 0.004, 0.094 + t * 0.018, z + 0.012], [side * 0.03, 0.108 + t * 0.014 + jitter, z - 0.002],
+          [side * 0.064, 0.083 + t * 0.014, z + 0.004 + jitter], [side * 0.083, 0.048 + t * 0.006, z + 0.022], [side * 0.087, drop, z + 0.032 + jitter],
+        ], 0.013 - t * 0.001))
+      }
+    }
+  },
+  // Melena rizada con raya en medio, por detrás de los hombros.
+  curls(add, hat) {
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 17; i++) {
+        const t = i / 16
+        // Deja la cara libre: los primeros caen por delante de la oreja.
+        const turn = 1.12 + t * 1.95
+        const [sx, sz] = [Math.sin(turn) * side, -Math.cos(turn)]
+        const length = 0.2 + Math.sin(i * 5.3) * 0.025 - (t < 0.15 ? 0.02 : 0)
+        const points = hat ? [] : [[side * 0.004, 0.108 - Math.abs(t - 0.6) * 0.016, -0.075 + t * 0.14], [sx * 0.05, 0.1, sz * 0.055 - 0.012]]
+        for (let n = 0; n <= 9; n++) {
+          const fall = n / 9
+          const wave = fall * 17 + i * 1.9
+          const swing = 0.0085 * Math.min(fall * 3, 1)
+          points.push([
+            sx * ((hat ? 0.08 : 0.088) + fall * 0.02) + Math.cos(wave) * swing, 0.05 - fall * length,
+            sz * (0.098 + fall * 0.008) + 0.012 + Math.sin(wave) * swing + fall * 0.014,
+          ])
+        }
+        add('hair', strands(sweep(points, (k) => 0.0098 * Math.min(0.5 + k * 3, 1) * (1 - k ** 4 * 0.7), { wide: 1.15, steps: 34, radial: 6 })))
+      }
+    }
+  },
   ponytail(add) {
     add('hair', ellipsoid(0.026, 0.026, 0.022), [0, 0.06, 0.1])
     add('team', new THREE.TorusGeometry(0.018, 0.006, 8, 20), [0, 0.066, 0.118], [-0.35, 0, 0])
@@ -204,13 +276,9 @@ function addHeadset(add, band) {
   if (band) add('hard', sweep([[-0.095, 0.01, 0.012], [-0.088, 0.075, 0.012], [0, 0.131, 0.012], [0.088, 0.075, 0.012], [0.095, 0.01, 0.012]], 0.005, { wide: 1 }))
 }
 
-/** Cabeza completa: cara, pelo, gorro y equipo. */
-export function addHead(add, body, face) {
-  const head = headGeometry(face)
+// Ojos, párpados, cejas y labios.
+function addFeatures(add, body) {
   const female = body.build === 'female'
-  const covered = body.face === 'balaclava'
-  add('skin', head.clone())
-
   for (const side of [-1, 1]) {
     const eye = [side * EYE.x, EYE.y, -0.0655]
     add('paint', tint(ellipsoid(0.0132, 0.0125, 0.0125, 20, 14), 0xf2ede4), eye)
@@ -223,21 +291,38 @@ export function addHead(add, body, face) {
     add('paint', tint(sweep([
       [side * 0.013, 0.036, -0.0925], [side * 0.03, 0.0405, -0.0905], [side * 0.05, 0.035, -0.0775],
     ], (t) => arch * (1 - t * 0.55), { steps: 12, radial: 8 }), body.hair))
-    add('skin', ellipsoid(0.008, 0.026, 0.016, 18, 14), [side * 0.0765, 0.002, 0.008], [0.1, side * 0.35, 0])
-    add('skin', new THREE.TorusGeometry(0.016, 0.0042, 8, 20).scale(0.8, 1.35, 1).rotateY(side * (Math.PI / 2 - 0.35)), [side * 0.082, 0.004, 0.01])
   }
   const lips = female ? 0xa4524a : new THREE.Color(body.skin).multiplyScalar(0.66)
-  if (!covered) {
+  if (body.face !== 'balaclava') {
     add('paint', tint(ellipsoid(female ? 0.0185 : 0.02, 0.0036, 0.005, 20, 10), lips), [0, -0.0455, -0.0925])
     add('paint', tint(ellipsoid(female ? 0.0165 : 0.018, female ? 0.0048 : 0.004, 0.0052, 20, 10), lips), [0, -0.0525, -0.0925])
+  }
+}
+
+/** Cabeza completa: cara, pelo, gorro y equipo. */
+export function addHead(add, body, shape) {
+  // Con foto, los ojos, las cejas y la boca ya están en ella: basta un relieve suave.
+  const face = body.photo ? { ...shape, socket: 0.25, brow: 0.5, nose: 0.85 } : shape
+  const head = headGeometry(face)
+  const long = ['ponytail', 'braid'].includes(body.hairStyle)
+  const covered = body.face === 'balaclava'
+  if (body.photo) add('face', photoHead(face))
+  else {
+    add('skin', head.clone())
+    addFeatures(add, body)
+  }
+  for (const side of [-1, 1]) {
+    add('skin', ellipsoid(0.008, 0.026, 0.016, 18, 14), [side * 0.0765, 0.002, 0.008], [0.1, side * 0.35, 0])
+    add('skin', new THREE.TorusGeometry(0.016, 0.0042, 8, 20).scale(0.8, 1.35, 1).rotateY(side * (Math.PI / 2 - 0.35)), [side * 0.082, 0.004, 0.01])
   }
 
   if (!covered) {
     const tight = body.head === 'cap' || body.head === 'boonie' || body.head === 'beanie'
-    const volume = tight ? 0.004 : female ? 0.013 : 0.009
+    const volume = tight ? 0.004 : body.build === 'female' || body.photo ? 0.013 : 0.009
     add('hair', shell(head, volume, (x, y, z) => y - hairline(z)))
-    HAIR[body.hairStyle](add)
-    if (female && body.hairStyle !== 'bun') {
+    // Bajo un casco o un gorro solo asoma el pelo largo.
+    if (!body.head || !['quiff', 'curtains'].includes(body.hairStyle)) HAIR[body.hairStyle](add, Boolean(body.head))
+    if (long) {
       for (const side of [-1, 1]) {
         add('hair', sweep([[side * 0.05, 0.072, -0.072], [side * 0.072, 0.035, -0.058], [side * 0.077, -0.02, -0.04], [side * 0.07, -0.05, -0.035]], (t) => 0.0065 * (1 - t * 0.8), { wide: 0.8, steps: 14, radial: 8 }))
       }

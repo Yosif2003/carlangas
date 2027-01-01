@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { createCharacter, TEAMS } from './character.js'
+import { releaseFaces } from './faceTexture.js'
 import { createReflections, releaseTextures } from './textures.js'
 
 const IDLE = { pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, grounded: true, climb: null }
@@ -39,7 +40,9 @@ export function createShowroom(container, players) {
   scene.add(floor)
 
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 20)
-  const slots = Array.from({ length: players }, () => ({ character: null, turn: START }))
+  const slots = Array.from({ length: players }, () => ({ character: null, turn: START, near: 0 }))
+  let focused = null // jugador que se ve de cerca, para elegir su cara
+  let clock = 0
   // Los que se cambian se liberan después de dibujar a su relevo: así comparten los
   // sombreadores ya compilados y el cambio no da un tirón.
   const retired = []
@@ -51,6 +54,14 @@ export function createShowroom(container, players) {
     })
   }
 
+  // De lejos se ve el cuerpo entero; de cerca, la cara.
+  function aim(near) {
+    // Con poco ancho se aleja para que quepan los hombros.
+    const far = 4.35 * Math.max(0.62 / camera.aspect, 1)
+    camera.position.set(0, 1.12 + 0.46 * near, far + (1.35 - far) * near)
+    camera.lookAt(0, 0.9 + 0.66 * near, 0)
+  }
+
   let frame
   let last = performance.now()
   let drag = null
@@ -60,10 +71,17 @@ export function createShowroom(container, players) {
     frame = requestAnimationFrame(render)
     const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1)
     last = now
+    clock += dt
     const width = size.width / players
     slots.forEach((slot, i) => {
       if (!slot.character) return
-      if (!calm && drag?.slot !== slot) slot.turn += TURN * dt
+      const close = focused === i
+      slot.near += ((close ? 1 : 0) - slot.near) * (calm ? 1 : 1 - Math.exp(-7 * dt))
+      if (!calm && drag?.slot !== slot) {
+        if (close) slot.turn += (Math.PI + Math.sin(clock * 0.9) * 0.4 - slot.turn) * (1 - Math.exp(-5 * dt))
+        else slot.turn += TURN * dt
+      }
+      aim(slot.near)
       slot.character.update(IDLE, { yaw: slot.turn, pitch: 0 }, dt)
       slot.character.group.rotation.y = slot.turn
       for (const other of slots) if (other.character) other.character.group.visible = other === slot
@@ -81,9 +99,6 @@ export function createShowroom(container, players) {
     size.height = clientHeight
     renderer.setSize(clientWidth, clientHeight)
     camera.aspect = clientWidth / players / clientHeight
-    // Con poco ancho se aleja para que quepan los hombros.
-    camera.position.set(0, 1.12, 4.35 * Math.max(0.62 / camera.aspect, 1))
-    camera.lookAt(0, 0.9, 0)
     camera.updateProjectionMatrix()
   }
 
@@ -115,10 +130,15 @@ export function createShowroom(container, players) {
         retired.push(slot.character)
       }
       slot.character = createCharacter({ body, skin, reflections, team: TEAMS[player] })
-      slot.turn = START
+      slot.turn = focused === player ? Math.PI : START
       scene.add(slot.character.group)
       // Un instante largo para que empiece ya en su postura.
       for (let i = 0; i < 12; i++) slot.character.update(IDLE, { yaw: START, pitch: 0 }, 0.05)
+    },
+    /** Acerca la cámara a la cara de un jugador; con null se ven todos enteros. */
+    focus(player) {
+      focused = player
+      if (player !== null) slots[player].turn = Math.PI
     },
     dispose() {
       cancelAnimationFrame(frame)
@@ -132,6 +152,7 @@ export function createShowroom(container, players) {
       rim.dispose()
       reflections.dispose()
       releaseTextures()
+      releaseFaces()
       renderer.dispose()
       canvas.remove()
     },

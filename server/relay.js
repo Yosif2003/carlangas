@@ -54,7 +54,7 @@ export function attachRelay(httpServer) {
     if (!room && rooms.size >= MAX_ROOMS) return null
     let code = wanted
     while (!CODE.test(code) || rooms.has(code)) code = newCode()
-    const created = { code, host: null, phones: [null, null], playing: false }
+    const created = { code, host: null, phones: [null, null, null], playing: false }
     rooms.set(code, created)
     return created
   }
@@ -149,7 +149,7 @@ export function attachRelay(httpServer) {
       client.on('error', () => client.terminate())
       const code = url.searchParams.get('sala') ?? ''
       if (url.searchParams.get('rol') === 'juego') joinAsGame(client, code)
-      else joinAsPhone(client, code, url.searchParams.get('jugador') === '2' ? 1 : 0)
+      else joinAsPhone(client, code, Math.max(['1', '2', '3'].indexOf(url.searchParams.get('jugador')), 0))
     })
   }
 

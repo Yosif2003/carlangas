@@ -45,7 +45,7 @@ async function start(t) {
   }
 }
 
-test('dos móviles se emparejan y cada uno maneja a su jugador', async (t) => {
+test('tres móviles se emparejan y cada uno maneja a su jugador', async (t) => {
   const connect = await start(t)
   const game = connect('rol=juego')
   const { code } = await game.until('room')
@@ -53,6 +53,8 @@ test('dos móviles se emparejan y cada uno maneja a su jugador', async (t) => {
   assert.equal((await game.until('join')).player, 0)
   const second = connect(`rol=mando&sala=${code}&jugador=2`)
   assert.equal((await game.until('join')).player, 1)
+  const third = connect(`rol=mando&sala=${code}&jugador=3`)
+  assert.equal((await game.until('join')).player, 2)
 
   assert.equal((await first.until('game')).online, true)
   second.send([0, -1, 0, 0, 1, 1, 0, 0, 0])
@@ -63,6 +65,8 @@ test('dos móviles se emparejan y cada uno maneja a su jugador', async (t) => {
   assert.equal((await first.until('playing')).value, true)
   game.send({ type: 'vibrate', player: 1, ms: 9999 })
   assert.equal((await second.until('vibrate')).ms, 500)
+  third.send([1, 0, 0, 0, 0, 0, 0, 0, 0])
+  assert.equal((await game.until('input')).player, 2)
 
   first.socket.close()
   assert.equal((await game.until('leave')).player, 0)
@@ -92,7 +96,7 @@ test('al recargar, el juego recupera su sala con los móviles dentro', async (t)
   game.socket.close()
   assert.equal((await phone.until('game')).online, false)
   const room = await connect(`rol=juego&sala=${code}`).until('room')
-  assert.deepEqual([room.code, room.phones], [code, [false, true]])
+  assert.deepEqual([room.code, room.phones], [code, [false, true, false]])
   // Con el juego dentro, otra pestaña recibe una sala distinta.
   assert.notEqual((await connect(`rol=juego&sala=${code}`).until('room')).code, code)
 })

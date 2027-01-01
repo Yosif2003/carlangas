@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { bake, createAssembler } from './assembler.js'
 import { addArm, addLeg, addTorso, addVest, BUILDS } from './bodyParts.js'
+import { faceTexture } from './faceTexture.js'
 import { createHand, createHandMaterials } from './hand.js'
 import { addHead } from './headParts.js'
 import { createKnifeModel, holdKnife } from './knife.js'
@@ -8,7 +9,7 @@ import { RUN_SPEED } from './physics.js'
 import { camoName, texture } from './textures.js'
 
 // Color de cada jugador: brazalete, parches y etiqueta.
-export const TEAMS = [0xf4512c, 0x2f78c4]
+export const TEAMS = [0xf4512c, 0x2f78c4, 0x3f9e52]
 
 const HIP = 0.93
 const KNEE = -0.43
@@ -37,7 +38,7 @@ function createLabel(text, color) {
   return sprite
 }
 
-function createMaterials(body, team, reflections) {
+function createMaterials(body, team, reflections, { jaw }) {
   const surface = (name, color, bumpScale, roughness, extra) =>
     new THREE.MeshStandardMaterial({ color, roughness, bumpScale, ...(name && texture(name)), ...extra })
   return {
@@ -47,6 +48,7 @@ function createMaterials(body, team, reflections) {
     hard: surface('polymer', body.hard, 0.8, 0.5, { envMap: reflections, envMapIntensity: 0.4 }),
     boots: surface('leather', body.boots, 0.9, 0.7),
     skin: surface('skin', body.skin, 0.5, 0.6),
+    ...(body.photo && { face: surface(null, 0xffffff, 1, 0.62, { map: faceTexture(body, jaw) }) }),
     hair: surface('hair', body.hair, 1.6, 0.62),
     knit: surface('rib', body.gear, 2, 0.95),
     scarf: surface('cloth', body.scarf ?? body.gear, 1.6, 0.95),
@@ -92,7 +94,7 @@ export function createCharacter({ body, team, skin, label, reflections }) {
     return { side, hip, knee: joint(hip, 0, KNEE) }
   })
 
-  const { add, finish } = createAssembler(createMaterials(body, team, reflections))
+  const { add, finish } = createAssembler(createMaterials(body, team, reflections, size.face))
   const on = (target) => (name, geometry, at, turn) => add(target, name, geometry, at, turn)
   addTorso(on(torso), body, size)
   addVest(on(torso), body, size)
@@ -124,6 +126,7 @@ export function createCharacter({ body, team, skin, label, reflections }) {
   let phase = 0
   let breath = Math.random() * 6
   let strike = 0
+  let flinch = 0
   let heading = null
 
   function poseOf({ vel, climb, grounded }, yaw) {
@@ -176,13 +179,20 @@ export function createCharacter({ body, team, skin, label, reflections }) {
     phase += Math.hypot(vel.x, vel.z) * dt * 1.5
     breath += dt * 1.7
     strike = Math.max(strike - dt, 0)
+    flinch = Math.max(flinch - dt, 0)
     const pose = poseOf(player, heading)
     if (strike > 0) {
       pose.arms[0] = strike > 0.24 ? [2.3, 1.5, 0.5] : [0.9, 0.25, -0.35]
       pose.twist = strike > 0.24 ? 0.4 : -0.45
     }
 
-    const blend = 1 - Math.exp(-(strike > 0 ? 30 : TURN) * dt)
+    if (flinch > 0) {
+      // Encaja el golpe: se dobla hacia atrás con los brazos abiertos.
+      pose.arms = [[0.7, 0.9, 0.9], [0.5, 0.9, 1]]
+      pose.lean = 0.4
+    }
+
+    const blend = 1 - Math.exp(-(strike > 0 || flinch > 0 ? 30 : TURN) * dt)
     const ease = (object, axis, value) => {
       object.rotation[axis] += (value - object.rotation[axis]) * blend
     }
@@ -209,6 +219,9 @@ export function createCharacter({ body, team, skin, label, reflections }) {
     update,
     strike() {
       strike = 0.42
+    },
+    flinch() {
+      flinch = 0.3
     },
     /** Sin dibujarlo, el cuerpo sigue dando sombra. */
     show(visible) {

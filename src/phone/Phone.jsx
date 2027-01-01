@@ -4,7 +4,7 @@ import './Phone.css'
 
 const params = new URLSearchParams(window.location.search)
 const code = params.get('sala') ?? ''
-const player = params.get('jugador') === '2' ? 1 : 0
+const player = Math.max(['1', '2', '3'].indexOf(params.get('jugador')), 0)
 
 const REACH = 56 // píxeles que recorre la palanca
 const MESSAGES = {

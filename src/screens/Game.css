@@ -5,6 +5,7 @@
 .overlay { background: rgb(6 35 42 / 55%); }
 
 .hud { position: absolute; inset: 0; pointer-events: none; }
+.hud[hidden] { display: none; }
 .hud p { position: absolute; background: var(--night); }
 
 .clock {
@@ -26,29 +27,50 @@
   transform: translateX(-50%);
 }
 
+/* Corazones, y con más de un jugador, quién es y por dónde va */
+.race {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3em 0.6em;
+  background: var(--night);
+}
+.hearts { display: flex; gap: 0.2rem; }
+.hearts svg { width: 1.4rem; fill: #ef4b4b; }
+.hearts[data-left='2'] svg:nth-child(n + 3),
+.hearts[data-left='1'] svg:nth-child(n + 2),
+.hearts[data-left='0'] svg { fill: var(--sky); }
+
 /* Pantalla partida */
 .hud-player { position: absolute; inset: 0; }
 .hud-duo .hud-player { width: 50%; }
 .hud-duo .player-2 { left: 50%; border-left: 4px solid var(--night); }
 .hud-duo .clock { left: 50%; transform: translateX(-50%); text-align: center; }
-.race {
-  position: absolute;
-  top: 1rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: min(14rem, calc(100% - 7.5rem));
-  padding: 0.3em 0.6em;
-  background: var(--night);
-}
-.player-1 .race { left: 1rem; }
-.player-2 .race { right: 1rem; }
+.hud-duo .race { width: min(18rem, calc(100% - 7.5rem)); }
+.hud-duo .player-1 .race { left: 1rem; right: auto; }
+
+/* Tres vistas y, en el cuarto hueco, el marcador */
+.hud-trio { display: grid; grid-template: 1fr 1fr / 1fr 1fr; }
+.hud-trio .hud-player { position: relative; inset: auto; }
+.hud-trio .race { top: 0.75rem; left: 0.75rem; right: auto; }
+.hud-trio .game-hint { bottom: 0.75rem; font-size: 1rem; }
+.hud-trio .player-1 { border-right: 2px solid var(--night); border-bottom: 2px solid var(--night); }
+.hud-trio .player-2 { border-left: 2px solid var(--night); border-bottom: 2px solid var(--night); }
+.hud-trio .hud-player.player-3 { border-right: 2px solid var(--night); border-top: 2px solid var(--night); }
+.board { display: grid; align-content: center; gap: 1rem; padding: 1.5rem clamp(1rem, 4vw, 4rem); background: var(--night); }
+.board .clock { position: static; padding: 0; font-size: clamp(1.75rem, 5vw, 3.5rem); line-height: 1.2; }
+.standing { display: flex; align-items: center; gap: 0.75rem; }
+.standing progress { height: 0.9rem; }
 progress { appearance: none; flex: 1; min-width: 0; height: 0.6rem; border: 0; background: var(--sky); }
 progress::-webkit-progress-bar { background: var(--sky); }
 progress::-webkit-progress-value { background: var(--player); }
 progress::-moz-progress-bar { background: var(--player); }
 
-.controls-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 1.25rem 2.5rem; }
+.controls-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 1.25rem 1.75rem; }
+.controls-duo .qr { width: min(8.5rem, 100%); }
 .controls-duo section { display: grid; align-content: start; gap: 0.35rem; }
 
 .result { font-family: 'Bungee', sans-serif; font-size: 2.5rem; line-height: 1.2; color: var(--mustard); }

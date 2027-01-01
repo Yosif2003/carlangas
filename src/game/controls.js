@@ -21,6 +21,8 @@ const SECOND = {
   attack: ['KeyI'], trick: ['KeyP'],
   turnLeft: ['ArrowLeft'], turnRight: ['ArrowRight'], lookUp: ['KeyO'], lookDown: ['KeyL'],
 }
+// El tercero juega con el móvil o con un mando.
+const THIRD = Object.fromEntries(Object.keys(SOLO).map((name) => [name, []]))
 const ACTIONS = ['jump', 'attack', 'trick']
 const PAD_ACTIONS = {
   jump: ['cross'], attack: ['square', 'r2', 'r1'], trick: ['triangle', 'l1'], pause: ['options'],
@@ -28,13 +30,13 @@ const PAD_ACTIONS = {
 
 /** Junta teclado, ratón, mandos y móviles en una sola entrada por jugador. */
 export function createControls({ canvas, players, isPlaying, onPause, signal }) {
-  const layouts = players === 2 ? [FIRST, SECOND] : [SOLO]
+  const layouts = players === 1 ? [SOLO] : [FIRST, SECOND, THIRD].slice(0, players)
   const held = new Set()
   const mouse = { x: 0, y: 0 }
   const pressed = layouts.map(() => new Set())
   const turning = layouts.map(() => 0)
   const padBefore = new Map()
-  const phones = [createPhoneReader(), createPhoneReader()]
+  const phones = [createPhoneReader(), createPhoneReader(), createPhoneReader()]
   const on = (target, name, handler) => target.addEventListener(name, handler, { signal })
   const locked = () => document.pointerLockElement === canvas
 

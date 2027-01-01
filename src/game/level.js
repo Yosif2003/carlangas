@@ -46,6 +46,11 @@ const CUMBRES = {
     { x: 0, y: 2.5, z: -101 },
   ],
   goal: { x: 0, y: 7.5, z: -137 },
+  // Enanos vikingos: cada uno guarda la plataforma en la que está.
+  enemies: [
+    { x: 0.5, z: -20.5 }, { x: 2.5, z: -32 }, { x: -2.5, z: -36 }, { x: 0, z: -106.5 },
+    { x: -3, z: -132.5 }, { x: 3, z: -133.5 },
+  ],
   // Una pista por tramo: se muestra hasta pasar su z.
   hints: [
     { until: -24, text: 'Salta de roca en roca. Mantén pulsado el salto para llegar más lejos.' },
@@ -93,6 +98,10 @@ const GLACIAR = {
     { x: 0, y: 11, z: -107 },
   ],
   goal: { x: 0, y: 12, z: -163 },
+  enemies: [
+    { x: 2, z: -40.5 }, { x: 0, z: -66.2 }, { x: -1.5, z: -111.5 },
+    { x: -3, z: -157.5 }, { x: 3, z: -158.5 }, { x: 0, z: -160 },
+  ],
   hints: [
     { until: -31, text: 'Saltos largos: apura el borde y mantén pulsado el salto.' },
     { until: -58, text: 'Trepa de columna en columna.' },
@@ -105,6 +114,5 @@ const GLACIAR = {
 
 export const LEVELS = [CUMBRES, GLACIAR]
 
-/** Sitio de salida en un punto de control. Con dos jugadores, uno al lado del otro. */
-export const startOf = (point, player, players) =>
-  (players === 2 ? { ...point, x: point.x + (player === 0 ? -0.8 : 0.8) } : point)
+/** Sitio de salida en un punto de control: los jugadores, uno al lado del otro. */
+export const startOf = (point, player, players) => ({ ...point, x: point.x + (player - (players - 1) / 2) * 1.6 })

@@ -1,10 +1,13 @@
+import { FACES, withFace } from './faces.js'
+
 const KEY = 'carlangas:bodies'
+const FACES_KEY = 'carlangas:faces'
 
 // Personajes. Para añadir otro basta con una entrada más:
 // - camo: cuatro colores del uniforme; vest, gear y hard: chaleco, correajes y piezas duras.
 // - vest.kind: 'plate' (placas) o 'rig' (arnés ligero); back: 'pack', 'radio' o 'water'.
 // - head: 'helmet', 'cap', 'boonie', 'beanie' o null; face: 'glasses', 'balaclava', 'paint' o null;
-//   hairStyle: 'short', 'ponytail', 'braid' o 'bun'. goggles, headset y beard: sí o no.
+//   hairStyle: 'short', 'quiff', 'curtains', 'curls', 'ponytail', 'braid' o 'bun'. goggles, headset y beard: sí o no.
 export const BODY_SKINS = [
   {
     id: 'bisonte', label: 'Bisonte', detail: 'Hombre, bosque', build: 'male',
@@ -44,29 +47,49 @@ export const BODY_SKINS = [
   },
 ]
 
-const DEFAULTS = ['bisonte', 'cobra']
+// Con qué empieza cada jugador, hasta tres.
+const DEFAULTS = ['bisonte', 'cobra', 'coyote']
 const find = (id, player) => BODY_SKINS.find((skin) => skin.id === id)
   ?? BODY_SKINS.find((skin) => skin.id === DEFAULTS[player])
+const findFace = (id) => FACES.find((face) => face.id === id) ?? null
 
-function read() {
+function read(key) {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY))
-    return Array.isArray(saved) ? saved : DEFAULTS
+    const saved = JSON.parse(localStorage.getItem(key))
+    return Array.isArray(saved) ? saved : []
   } catch {
-    return DEFAULTS
+    return []
   }
 }
 
-let chosen = [0, 1].map((player) => find(read()[player], player))
-
-/** Personaje de cada jugador (0 o 1). */
-export const getBodySkin = (player) => chosen[player]
-
-export function setBodySkin(player, id) {
-  chosen = chosen.map((skin, i) => (i === player ? find(id, player) : skin))
+function save(key, items) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(chosen.map((skin) => skin.id)))
+    localStorage.setItem(key, JSON.stringify(items.map((item) => item?.id ?? null)))
   } catch {
     // Sin almacenamiento, la elección dura lo que dure la pestaña.
   }
 }
+
+const replace = (items, index, value) => items.map((item, i) => (i === index ? value : item))
+
+let chosen = DEFAULTS.map((_, player) => find(read(KEY)[player], player))
+let faces = DEFAULTS.map((_, player) => findFace(read(FACES_KEY)[player]))
+
+/** Personaje de cada jugador (de 0 a 2). */
+export const getBodySkin = (player) => chosen[player]
+
+export function setBodySkin(player, id) {
+  chosen = replace(chosen, player, find(id, player))
+  save(KEY, chosen)
+}
+
+/** Cara que lleva cada jugador, o null si usa la del personaje. */
+export const getFace = (player) => faces[player]
+
+export function setFace(player, id) {
+  faces = replace(faces, player, findFace(id))
+  save(FACES_KEY, faces)
+}
+
+/** Personaje y cara juntos: lo que se ve en la partida. */
+export const getLook = (player) => withFace(chosen[player], faces[player])

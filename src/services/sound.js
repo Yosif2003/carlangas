@@ -43,6 +43,11 @@ const GAME_SOUNDS = {
   backslash: [760, 160, 0.1],
   stab: [300, 1100, 0.09],
   win: [390, 1560, 0.6],
+  hit: [240, 70, 0.11],
+  kill: [340, 45, 0.35],
+  hurt: [200, 85, 0.2],
+  down: [480, 60, 0.55],
+  growl: [85, 150, 0.22],
 }
 
 // Un truco nuevo sin sonido propio suena como el giro.

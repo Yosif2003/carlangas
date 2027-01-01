@@ -1,5 +1,8 @@
 import * as THREE from 'three'
+import { inReach } from './combat.js'
 import { createControls } from './controls.js'
+import { releaseFaces } from './faceTexture.js'
+import { createHorde } from './horde.js'
 import { buildLandscape, THEMES } from './landscape.js'
 import { createResolution } from './resolution.js'
 import { createRunner } from './runner.js'
@@ -10,22 +13,32 @@ const DT = 1 / 120
 const VIBRATION = {
   land: [0.35, 90], climb: [0.25, 120], fall: [0.8, 260], checkpoint: [0.5, 200],
   slash: [0.3, 70], backslash: [0.3, 70], stab: [0.45, 90],
+  hit: [0.5, 90], kill: [0.7, 160], hurt: [0.8, 200], down: [1, 320],
+}
+
+// Parte de la pantalla de cada jugador: [izquierda, abajo, ancho, alto], de 0 a 1.
+const VIEWS = {
+  1: [[0, 0, 1, 1]],
+  2: [[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]],
+  // Con tres, el cuarto hueco es para el marcador.
+  3: [[0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5], [0, 0, 0.5, 0.5]],
 }
 
 /**
  * Crea un nivel dentro de `container`. looks: el aspecto de cada jugador,
- * [{ skin: manos, body: personaje }], uno o dos.
- * Con dos, la pantalla se parte. Avisa con: onPause(), onWin(segundos, jugador),
- * onEvent(nombre) y onFrame(segundos, [{ hint, progress }]).
+ * [{ skin: manos, body: personaje }], de uno a tres.
+ * Con más de uno, la pantalla se parte. Avisa con: onPause(), onWin(segundos, jugador),
+ * onEvent(nombre) y onFrame(segundos, [{ hint, progress, hearts }]).
  */
 export function createGame(container, level, looks, { onPause, onWin, onEvent, onFrame }) {
   const { hints } = level
   const theme = THEMES[level.theme]
   const players = looks.length
   const renderer = new THREE.WebGLRenderer({ antialias: true })
-  // Con dos jugadores todo se dibuja dos veces: se parte de menos resolución.
+  const views = VIEWS[players]
+  // Con más jugadores todo se dibuja más veces: se parte de menos resolución.
   const adaptResolution = createResolution(
-    Math.min(devicePixelRatio, players === 2 ? 1.25 : 1.5), (ratio) => renderer.setPixelRatio(ratio),
+    Math.min(devicePixelRatio, players > 1 ? 1.25 : 1.5), (ratio) => renderer.setPixelRatio(ratio),
   )
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1
@@ -41,7 +54,7 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
   scene.add(new THREE.HemisphereLight(0xdff1ff, 0x7d8a63, 1.7))
   const light = new THREE.DirectionalLight(0xfff0d2, 3.2)
   light.castShadow = true
-  light.shadow.mapSize.setScalar(players === 2 ? 1024 : 2048)
+  light.shadow.mapSize.setScalar(players > 1 ? 1024 : 2048)
   light.shadow.bias = -0.0005
   light.shadow.normalBias = 0.03
   Object.assign(light.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, far: 90 })
@@ -53,6 +66,7 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
     level, index: i, players, skin, body, reflections, calm,
   }))
   for (const { character } of runners) scene.add(character.group)
+  const horde = createHorde(scene, level, reflections)
 
   const events = new AbortController()
   let time = 0
@@ -72,6 +86,7 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
     accumulator = 0
     landscape.lightCheckpoint(0)
     for (const runner of runners) runner.reset()
+    horde.reset()
   }
 
   function stop() {
@@ -89,6 +104,27 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
   function announce(name, player) {
     onEvent(name)
     if (VIBRATION[name]) controls.vibrate(player, ...VIBRATION[name])
+  }
+
+  // Las cuchilladas alcanzan a los enanos y también a los demás jugadores.
+  function fight() {
+    runners.forEach((runner, i) => {
+      if (!runner.takeSwing()) return
+      const outcome = horde.strike(runner.feet, runner.yaw)
+      if (outcome) announce(outcome, i)
+      runners.forEach((other, j) => {
+        if (other === runner || !inReach(runner.feet, runner.yaw, other.feet)) return
+        const harm = other.hurt(runner.feet)
+        if (!harm) return
+        announce('hit', i)
+        announce(harm, j)
+      })
+    })
+    for (const { growl, hit, from } of horde.step(runners.map(({ feet }) => feet), DT)) {
+      if (growl) onEvent('growl')
+      const harm = hit !== undefined && runners[hit].hurt(from)
+      if (harm) announce(harm, hit)
+    }
   }
 
   function simulate(dt) {
@@ -117,13 +153,16 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
         }
         if (event) announce(event, i)
       }
+      if (playing) fight()
     }
     for (const runner of runners) runner.animate(dt)
+    horde.update(dt)
   }
 
-  function draw(runner, left, width) {
-    renderer.setViewport(left, 0, width, size.height)
-    renderer.setScissor(left, 0, width, size.height)
+  function draw(runner, [left, bottom, width, height]) {
+    const view = [left * size.width, bottom * size.height, width * size.width, height * size.height]
+    renderer.setViewport(...view)
+    renderer.setScissor(...view)
     for (const other of runners) {
       // Si el rival está encima, se taparía la vista con su cuerpo por dentro.
       other.character.show(other !== runner && other.position.distanceTo(runner.position) > 0.75)
@@ -133,6 +172,7 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
     light.target.position.set(x, y, z)
     light.position.set(x + landscape.sun.x, y + landscape.sun.y, z + landscape.sun.z)
     landscape.follow(runner.camera.position)
+    horde.follow(runner.camera.position)
     runner.updateLens()
     renderer.render(scene, runner.camera)
     // Las manos se pintan encima para que no se hundan en la roca.
@@ -152,10 +192,9 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
     if (playing) simulate(dt)
     for (const runner of runners) runner.place(accumulator / DT)
     if (!calm) landscape.update(clock)
-    const width = size.width / players
-    runners.forEach((runner, i) => draw(runner, i * width, width))
-    onFrame(time, runners.map(({ position, progress }) => ({
-      hint: hints.find(({ until }) => position.z > until).text, progress,
+    runners.forEach((runner, i) => draw(runner, views[i]))
+    onFrame(time, runners.map(({ position, progress, hearts }) => ({
+      hint: hints.find(({ until }) => position.z > until).text, progress, hearts,
     })))
   }
 
@@ -165,7 +204,10 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
     size.width = clientWidth
     size.height = clientHeight
     renderer.setSize(clientWidth, clientHeight)
-    for (const runner of runners) runner.resize(clientWidth / players / clientHeight)
+    runners.forEach((runner, i) => {
+      const [, , width, height] = views[i]
+      runner.resize((clientWidth * width) / (clientHeight * height))
+    })
   }
 
   async function lockMouse() {
@@ -187,6 +229,7 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
   observer.observe(container)
 
   reset()
+  horde.update(0)
   resize()
   frame = requestAnimationFrame(render)
 
@@ -210,8 +253,10 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
           if (object.isInstancedMesh || object.isLight) object.dispose()
         })
       }
+      horde.dispose()
       reflections.dispose()
       releaseTextures()
+      releaseFaces()
       renderer.dispose()
       canvas.remove()
     },

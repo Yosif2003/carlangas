@@ -2,6 +2,7 @@ import { usePads } from '../hooks/usePads'
 import { usePhones } from '../hooks/usePhones'
 import { ownerOf } from '../services/gamepad'
 import { phoneSlots } from '../services/phones'
+import QuickPairing from './QuickPairing'
 
 const SOLO = [
   [['W A S D'], 'correr'],
@@ -54,6 +55,8 @@ export default function Controls({ players }) {
     ...phoneSlots(player, players).filter((slot) => connected[slot]).map(() => 'Móvil'),
   ].map((name) => `${name} conectado`)
 
+  const third = players === 3 ? devicesOf(2) : []
+
   if (players === 1) {
     return (
       <>
@@ -72,8 +75,15 @@ export default function Controls({ players }) {
             <Devices names={devicesOf(i)} />
           </section>
         ))}
+        {players === 3 && (
+          <section className="player-3">
+            <h2 className="player-name">Jugador 3</h2>
+            <p>Juega con un móvil o un DualSense.</p>
+            {third.length ? <Devices names={third} /> : <QuickPairing player={2} />}
+          </section>
+        )}
       </div>
-      {!connected.some(Boolean) && <p>Para jugar con el móvil, entra en Mandos desde el menú de inicio.</p>}
+      {players === 2 && !connected.some(Boolean) && <p>Para jugar con el móvil, entra en Mandos desde el menú de inicio.</p>}
     </>
   )
 }

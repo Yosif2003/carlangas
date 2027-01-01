@@ -41,4 +41,6 @@ test('reparto de mandos', () => {
   assert.deepEqual([ownerOf(0, 2), ownerOf(1, 2)], [1, 0])
   setPadOwner(0)
   assert.deepEqual([ownerOf(0, 2), ownerOf(1, 2)], [0, 1])
+  // Con tres, el primer mando es para el jugador 3, que no tiene teclas.
+  assert.deepEqual([0, 1, 2].map((order) => ownerOf(order, 3)), [2, 0, 1])
 })

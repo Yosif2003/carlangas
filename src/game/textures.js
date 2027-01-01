@@ -181,6 +181,14 @@ const PAINT = {
     const stitch = line(wrap(u * 6), 0.5, 0.09) * (wave(v * 90) * 0.6 + 0.4)
     return gray(0.72 + wave(u * 96) * 0.1 + height * 0.14 - edge * 0.16 - stitch * 0.3, 0.75 + height * 0.2 - edge * 0.25 - stitch * 0.45)
   },
+  // Cota de malla: filas de anillos entrelazados.
+  mail(u, v) {
+    const row = Math.floor(v * 16)
+    const [x, y] = [wrap(u * 16 + (row % 2) * 0.5) - 0.5, wrap(v * 16) - 0.5]
+    const ringed = Math.max(1 - Math.abs(Math.hypot(x, y * 1.15) - 0.36) * 7, 0)
+    const wear = layers(u, v, 4, 4, 3, 180)
+    return gray(0.3 + ringed * 0.6 + wear * 0.14, ringed)
+  },
   // Plástico duro con arañazos.
   polymer(u, v) {
     const grain = noise(u, v, 128, 128, 160)

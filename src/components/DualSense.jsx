@@ -68,7 +68,7 @@ export default function DualSense({ onBack }) {
         {pads.map(({ index, name, state }, order) => (
           <figure key={index} className="pad-card">
             <PadView state={state} />
-            <figcaption>{name}. Con 2 jugadores, lo usa el jugador {ownerOf(order, 2) + 1}</figcaption>
+            <figcaption>{name}. Con 2 jugadores, lo usa el jugador {ownerOf(order, 2) + 1}; con 3, el {ownerOf(order, 3) + 1}</figcaption>
           </figure>
         ))}
         <ul className="controls">

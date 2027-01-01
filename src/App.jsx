@@ -13,7 +13,8 @@ import './App.css'
 // El 3D pesa bastante: se descarga solo al pulsar Jugar.
 const Game = lazy(() => import('./screens/Game'))
 
-const SCREENS = { solo: Game, duo: Game, pads: Pads, options: Options, credits: Credits }
+const SCREENS = { solo: Game, duo: Game, trio: Game, pads: Pads, options: Options, credits: Credits }
+const PLAYERS = { solo: 1, duo: 2, trio: 3 }
 
 export default function App() {
   const [screen, setScreen] = useState('menu')
@@ -42,7 +43,7 @@ export default function App() {
     <>
       <Scenery />
       {Screen
-        ? <Suspense><Screen players={screen === 'duo' ? 2 : 1} onBack={back} /></Suspense>
+        ? <Suspense><Screen players={PLAYERS[screen]} onBack={back} /></Suspense>
         : <MainMenu initialItem={lastItem} onSelect={open} />}
     </>
   )

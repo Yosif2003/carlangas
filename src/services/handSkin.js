@@ -35,9 +35,9 @@ function read() {
 
 let current = read()
 
-/** La del jugador 1 es la elegida; el jugador 2 lleva otra para distinguirse. */
+/** La del jugador 1 es la elegida; los demás llevan otras para distinguirse. */
 export const getHandSkin = (player = 0) =>
-  player === 0 ? current : find(current.id === 'gloves' ? 'mitts' : 'gloves')
+  player === 0 ? current : find(['gloves', 'mitts', 'wraps'].filter((id) => id !== current.id)[player - 1])
 
 export function setHandSkin(id) {
   current = find(id)

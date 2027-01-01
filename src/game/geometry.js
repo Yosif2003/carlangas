@@ -176,5 +176,12 @@ export function sheet(across, down, at) {
   return geometry
 }
 
+/** Gira la textura para que el pelo vaya a lo largo de la pieza. */
+export function strands(geometry) {
+  const { uv } = geometry.attributes
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i) * 0.5)
+  return geometry
+}
+
 export const ellipsoid = (x, y, z, across = 20, down = 14) =>
   new THREE.SphereGeometry(1, across, down).scale(x, y, z)

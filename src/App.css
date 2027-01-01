@@ -65,6 +65,7 @@
 .panel-title { font-size: clamp(2.25rem, 8vw, 4.5rem); text-shadow: 0.05em 0.05em var(--night); }
 
 /* Menú */
+.menu-item:disabled { opacity: 0.4; cursor: default; }
 .menu { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
 
 
@@ -147,7 +148,7 @@ a { color: var(--mustard); }
 .tab:focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
 .option select { padding: 0.2em 0.4em; font: inherit; color: var(--cream); background: var(--sky); border: 0; }
 
-.phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: 1.5rem; }
+.phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 1.5rem; }
 .phone-card { display: grid; align-content: start; justify-items: start; gap: 0.5rem; }
 .phone-card small { font-size: 1rem; overflow-wrap: anywhere; }
 .qr { display: block; width: min(11rem, 100%); }

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import Controls from '../components/Controls'
+import Hearts from '../components/Hearts'
 import Menu from '../components/Menu'
 import Panel from '../components/Panel'
 import { createGame } from '../game/engine'
 import { useEscape } from '../hooks/useEscape'
 import { formatTime, getBestTime, saveTime } from '../services/bestTime'
-import { getBodySkin } from '../services/bodySkin'
+import { getLook } from '../services/bodySkin'
 import { getHandSkin } from '../services/handSkin'
 import { duckMusic, playMusic } from '../services/music'
 import { blockPadMenu } from '../services/padMenu'
@@ -22,13 +23,20 @@ const MENUS = {
   ],
   won: [{ id: 'restart', label: 'Otra vez' }, { id: 'exit', label: 'Niveles' }],
 }
+const LAYOUTS = ['hud', 'hud hud-duo', 'hud hud-trio']
 const NEXT = { id: 'next', label: 'Siguiente nivel' }
 
 function titleOf(status, level, players, result) {
   if (status === 'paused') return 'Pausa'
   if (status !== 'won') return level.name
-  return players === 2 ? `¡Gana J${result.player + 1}!` : '¡Meta!'
+  return players > 1 ? `¡Gana J${result.player + 1}!` : '¡Meta!'
 }
+
+// Un destello rojo en la vista de quien pierde un corazón.
+const flash = (view) => view.animate(
+  [{ boxShadow: 'inset 0 0 6rem 1rem rgb(214 40 40 / 70%)' }, { boxShadow: 'inset 0 0 6rem 1rem rgb(214 40 40 / 0%)' }],
+  { duration: 450, easing: 'ease-out' },
+)
 
 // Una partida en un nivel, a solas o en carrera. onNext falta en el último nivel.
 export default function Round({ level, players, onExit, onNext }) {
@@ -44,9 +52,12 @@ export default function Round({ level, players, onExit, onNext }) {
     const clock = hud.current.querySelector('.clock')
     const hints = hud.current.querySelectorAll('.game-hint')
     const bars = hud.current.querySelectorAll('progress')
+    const views = hud.current.querySelectorAll('.hud-player')
+    const lives = hud.current.querySelectorAll('.hearts')
+    const before = []
     try {
       const looks = Array.from({ length: players }, (_, player) => ({
-        skin: getHandSkin(player), body: getBodySkin(player),
+        skin: getHandSkin(player), body: getLook(player),
       }))
       game.current = createGame(container.current, level, looks, {
         onPause: () => setStatus('paused'),
@@ -60,9 +71,14 @@ export default function Round({ level, players, onExit, onNext }) {
         // Se escribe directamente para no repintar React en cada fotograma.
         onFrame: (seconds, runners) => {
           clock.textContent = formatTime(seconds)
-          runners.forEach(({ hint, progress }, i) => {
+          runners.forEach(({ hint, progress, hearts }, i) => {
             if (hints[i].textContent !== hint) hints[i].textContent = hint
             if (bars[i]) bars[i].value = progress
+            if (hearts === before[i]) return
+            if (hearts < before[i]) flash(views[i])
+            before[i] = hearts
+            lives[i].dataset.left = hearts
+            lives[i].setAttribute('aria-label', `Corazones: ${hearts}`)
           })
         },
       })
@@ -125,29 +141,40 @@ export default function Round({ level, players, onExit, onNext }) {
 
   const best = players === 1 && getBestTime(level.id)
   const title = titleOf(status, level, players, result)
+  const race = (i) => <progress max="1" value="0" aria-label={`Recorrido del jugador ${i + 1}`} />
   const items = status === 'won' && onNext ? [NEXT, ...MENUS.won] : MENUS[status]
 
   return (
     <div className="game">
       <div className="game-view" ref={container} />
-      <div className={players === 2 ? 'hud hud-duo' : 'hud'} ref={hud} hidden={status !== 'playing'}>
+      <div className={LAYOUTS[players - 1]} ref={hud} hidden={status !== 'playing'}>
         {Array.from({ length: players }, (_, i) => (
           <div key={i} className={`hud-player player-${i + 1}`}>
-            {players === 2 && (
-              <div className="race">
-                <span className="player-name">J{i + 1}</span>
-                <progress max="1" value="0" aria-label={`Recorrido del jugador ${i + 1}`} />
-              </div>
-            )}
+            <div className="race">
+              {players > 1 && <span className="player-name">J{i + 1}</span>}
+              {players === 2 && race(i)}
+              <Hearts />
+            </div>
             <p className="game-hint" />
           </div>
         ))}
-        <p className="clock" />
+        {players === 3 ? (
+          // El cuarto hueco de la pantalla: el tiempo y por dónde va cada uno.
+          <div className="board">
+            <p className="clock" />
+            {[0, 1, 2].map((i) => (
+              <div key={i} className={`standing player-${i + 1}`}>
+                <span className="player-name">J{i + 1}</span>
+                {race(i)}
+              </div>
+            ))}
+          </div>
+        ) : <p className="clock" />}
       </div>
       {status !== 'playing' && (
         <main className="screen overlay">
           <h1 className="panel-title">{title}</h1>
-          <div className={players === 2 && status !== 'won' ? 'panel-body panel-wide' : 'panel-body'}>
+          <div className={players > 1 && status !== 'won' ? 'panel-body panel-wide' : 'panel-body'}>
             {status === 'won' ? (
               <p className="result">
                 {formatTime(result.seconds)}
@@ -157,7 +184,12 @@ export default function Round({ level, players, onExit, onNext }) {
               </p>
             ) : (
               <>
-                {players === 2 && status === 'ready' && <p>Gana quien llegue antes a la bandera amarilla.</p>}
+                {status === 'ready' && (
+                  <p>
+                    {players > 1 && 'Gana quien llegue antes a la bandera amarilla, y tus cuchilladas también alcanzan a los demás. '}
+                    Los enanos vikingos caen con dos golpes. Sin corazones, vuelves al último punto de control.
+                  </p>
+                )}
                 <Controls players={players} />
                 {best && <p>Mejor marca: {formatTime(best)}</p>}
               </>

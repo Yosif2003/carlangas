@@ -6,9 +6,9 @@ const KEY = 'carlangas:sala'
 const RETRY = 2000
 
 // status: 'off', 'connecting', 'ready' o 'unavailable' (este servidor no admite móviles)
-let state = { status: 'off', code: null, port: null, addresses: [], connected: [false, false] }
-const inputs = [null, null]
-const sessions = [0, 0]
+let state = { status: 'off', code: null, port: null, addresses: [], connected: [false, false, false] }
+const inputs = [null, null, null]
+const sessions = [0, 0, 0]
 const listeners = new Set()
 let socket = null
 let playing = false
@@ -63,7 +63,7 @@ export function connectPhones() {
   socket.onclose = () => {
     socket = null
     inputs.fill(null)
-    update({ status: state.code ? 'connecting' : 'unavailable', connected: [false, false] })
+    update({ status: state.code ? 'connecting' : 'unavailable', connected: [false, false, false] })
     if (state.code) setTimeout(connectPhones, RETRY)
   }
 }
@@ -82,8 +82,8 @@ export function subscribePhones(listener) {
 
 export const getPhoneInput = (slot) => inputs[slot]
 
-/** Móviles que maneja cada jugador. Jugando solo, los dos son suyos. */
-export const phoneSlots = (player, players) => (players === 1 ? [0, 1] : [player])
+/** Móviles que maneja cada jugador. Jugando solo, todos son suyos. */
+export const phoneSlots = (player, players) => (players === 1 ? [0, 1, 2] : [player])
 
 /** El móvil cambia sus botones según se esté jugando o en un menú. */
 export function setPhonesPlaying(value) {

@@ -5,15 +5,15 @@ const GUARD_TIME = 600 // ms
 
 // Lista de botones que se recorre con las flechas. items: [{ id, label, detail? }]
 // Con `guarded` ignora las primeras pulsaciones: si aparece en plena carrera,
-// quien esté saltando no elige nada sin querer.
-export default function Menu({ items, label, initialItem, guarded, onSelect }) {
+// quien esté saltando no elige nada sin querer. onHighlight avisa del que se señala.
+export default function Menu({ items, label, initialItem, guarded, onSelect, onHighlight }) {
   const nav = useRef(null)
   const openedAt = useRef(0)
 
   useEffect(() => {
-    const buttons = [...nav.current.children]
-    const index = Number(nav.current.dataset.initial)
-    buttons[index].focus()
+    const buttons = [...nav.current.children].filter((button) => !button.disabled)
+    const first = nav.current.children[Number(nav.current.dataset.initial)]
+    ;(first.disabled ? buttons[0] : first).focus()
     openedAt.current = performance.now()
 
     const onKeyDown = (event) => {
@@ -39,6 +39,8 @@ export default function Menu({ items, label, initialItem, guarded, onSelect }) {
         <button
           key={item.id}
           className="menu-item"
+          disabled={item.disabled}
+          onFocus={() => onHighlight?.(item.id)}
           onClick={() => {
             if (guarded && performance.now() - openedAt.current < GUARD_TIME) return
             onSelect(item.id)

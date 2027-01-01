@@ -3,6 +3,7 @@ import Menu from '../components/Menu'
 const ITEMS = [
   { id: 'solo', label: '1 jugador' },
   { id: 'duo', label: '2 jugadores' },
+  { id: 'trio', label: '3 jugadores' },
   { id: 'pads', label: 'Mandos' },
   { id: 'options', label: 'Opciones' },
   { id: 'credits', label: 'Créditos' },

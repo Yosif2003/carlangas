@@ -1,4 +1,4 @@
-import { listPads, ownerOf, readPad } from './gamepad.js'
+import { listPads, readPad } from './gamepad.js'
 import { createPhoneReader } from './phoneInput.js'
 import { getPhoneInput } from './phones.js'
 import { playMove } from './sound.js'
@@ -10,21 +10,21 @@ let blocked = false
 let before = new Map()
 let direction = null
 let nextMove = 0
-const phones = [createPhoneReader(), createPhoneReader()]
+const phones = [createPhoneReader(), createPhoneReader(), createPhoneReader()]
 
 /** Mientras se juega o se prueba el mando, sus botones no mueven los menús. */
 export function blockPadMenu(value) {
   blocked = value
 }
 
-function move(name, player) {
+function move(name, device) {
   const items = [...document.querySelectorAll('main button, main input, main select, main a')]
   const active = document.activeElement
   const current = items.indexOf(active)
   if (name === 'left' || name === 'right') {
     if (active?.type !== 'range') {
       // Cada pantalla decide qué cambia cada jugador de lado a lado.
-      window.dispatchEvent(new CustomEvent('padstep', { detail: { player, step: name === 'left' ? -1 : 1 } }))
+      window.dispatchEvent(new CustomEvent('padstep', { detail: { ...device, step: name === 'left' ? -1 : 1 } }))
       return
     }
     if (name === 'left') active.stepDown()
@@ -43,15 +43,15 @@ function tick(now) {
   requestAnimationFrame(tick)
   const states = new Map(listPads().map((pad) => [pad.index, readPad(pad)]))
   let wanted = null
-  let player = 0
+  let device = null // { pad: número de mando } o { phone: jugador de ese móvil }
   const want = (name, by) => {
     wanted = name
-    player = by
+    device = by
   }
   const fresh = new Set()
   let order = 0
   for (const [index, { left, buttons }] of states) {
-    const by = ownerOf(order++, 2)
+    const by = { pad: order++ }
     if (buttons.up || left.y < -0.6) want('up', by)
     else if (buttons.down || left.y > 0.6) want('down', by)
     else if (buttons.left || left.x < -0.6) want('left', by)
@@ -65,8 +65,8 @@ function tick(now) {
   phones.forEach((reader, slot) => {
     const phone = reader.read(getPhoneInput(slot))
     if (!phone) return
-    if (Math.abs(phone.y) > 0.6) want(phone.y < 0 ? 'up' : 'down', slot)
-    else if (Math.abs(phone.x) > 0.6) want(phone.x < 0 ? 'left' : 'right', slot)
+    if (Math.abs(phone.y) > 0.6) want(phone.y < 0 ? 'up' : 'down', { phone: slot })
+    else if (Math.abs(phone.x) > 0.6) want(phone.x < 0 ? 'left' : 'right', { phone: slot })
     if (phone.pressed.includes('jump')) fresh.add('cross')
     if (phone.pressed.includes('pause')) fresh.add('circle')
   })
@@ -78,10 +78,10 @@ function tick(now) {
   if (wanted !== direction) {
     direction = wanted
     nextMove = now + WAIT
-    if (wanted) move(wanted, player)
+    if (wanted) move(wanted, device)
   } else if (wanted && now > nextMove) {
     nextMove = now + REPEAT
-    move(wanted, player)
+    move(wanted, device)
   }
   if (fresh.has('cross') && document.activeElement?.closest('main')) document.activeElement.click()
   if (fresh.has('circle')) {
