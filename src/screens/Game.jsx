@@ -2,13 +2,14 @@ import { useState } from 'react'
 import Panel from '../components/Panel'
 import { LEVELS } from '../game/level'
 import { playBack, playSelect } from '../services/sound'
+import Characters from './Characters'
 import LevelSelect from './LevelSelect'
 import Round from './Round'
 
-// Elegir nivel y jugarlo.
+// Elegir personaje y nivel, y jugarlo.
 export default function Game({ players, onBack }) {
   const [index, setIndex] = useState(0)
-  const [playing, setPlaying] = useState(false)
+  const [step, setStep] = useState('characters') // 'characters', 'levels' o 'playing'
   const [hasKeyboard] = useState(() => matchMedia('(any-pointer: fine)').matches)
 
   if (!hasKeyboard) {
@@ -19,16 +20,25 @@ export default function Game({ players, onBack }) {
     )
   }
 
-  if (!playing) {
+  const goTo = (next, sound) => () => {
+    sound()
+    setStep(next)
+  }
+
+  if (step === 'characters') {
+    return <Characters players={players} onNext={goTo('levels', playSelect)} onBack={onBack} />
+  }
+
+  if (step === 'levels') {
     return (
       <LevelSelect
         players={players}
         initialLevel={LEVELS[index].id}
-        onBack={onBack}
+        onBack={goTo('characters', playBack)}
         onSelect={(id) => {
           playSelect()
           setIndex(LEVELS.findIndex((level) => level.id === id))
-          setPlaying(true)
+          setStep('playing')
         }}
       />
     )
@@ -40,10 +50,7 @@ export default function Game({ players, onBack }) {
       key={level.id}
       level={level}
       players={players}
-      onExit={() => {
-        playBack()
-        setPlaying(false)
-      }}
+      onExit={goTo('levels', playBack)}
       onNext={index + 1 < LEVELS.length ? () => setIndex(index + 1) : undefined}
     />
   )

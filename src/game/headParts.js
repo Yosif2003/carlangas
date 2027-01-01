@@ -1,0 +1,260 @@
+import * as THREE from 'three'
+import { tint } from './assembler.js'
+import { box, column, ellipsoid, panel, sheet, sweep } from './geometry.js'
+
+// Piezas de la cabeza. El origen está en su centro y la cara mira a -z.
+const SKULL = { x: 0.076, y: 0.108, z: 0.094 }
+const EYE = { x: 0.03, y: 0.016 }
+
+const near = (value, center, width) => Math.exp(-(((value - center) / width) ** 2))
+const ramp = (value, from, to) => {
+  const t = Math.min(Math.max((value - from) / (to - from), 0), 1)
+  return t * t * (3 - 2 * t)
+}
+
+// Esculpe una cara: lleva cada punto de una esfera de radio 1 a su sitio en la cabeza.
+function sculpt(nx, ny, nz, { jaw, brow, nose }) {
+  let [x, y, z] = [nx * SKULL.x, ny * SKULL.y, nz * SKULL.z]
+  const front = ramp(-nz, 0.15, 0.85)
+  const low = Math.max(-ny, 0)
+  x *= 1 - jaw * low ** 1.4
+  z += low * low * (nz > 0 ? -0.03 : -0.012)
+  const side = Math.abs(x)
+  let out = 0
+  out -= near(side, EYE.x, 0.016) * near(y, EYE.y, 0.011) * 0.011
+  out += near(y, EYE.y + 0.02, 0.008) * ramp(0.06 - side, 0, 0.03) * 0.004 * brow
+  out += near(x, 0, 0.0085 + (EYE.y - y) * 0.08) * ramp(y, -0.03, -0.018) * ramp(-y, -0.03, 0.014) * 0.019 * nose
+  out += near(side, 0.009, 0.006) * near(y, -0.02, 0.007) * 0.005
+  out += near(side, 0.045, 0.014) * near(y, -0.006, 0.014) * 0.0035
+  out += near(x, 0, 0.02) * near(y, -0.05, 0.009) * 0.0035
+  out += near(x, 0, 0.018) * near(y, -0.088, 0.014) * 0.006
+  return [x, y, z - out * front]
+}
+
+function headGeometry(face) {
+  const geometry = new THREE.SphereGeometry(1, 60, 46)
+  const { position, uv } = geometry.attributes
+  for (let i = 0; i < position.count; i++) {
+    position.setXYZ(i, ...sculpt(position.getX(i), position.getY(i), position.getZ(i), face))
+    uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 2)
+  }
+  geometry.computeVertexNormals()
+  return geometry.toNonIndexed()
+}
+
+// Capa pegada a la cabeza: pelo, barba, pasamontañas… depth(x, y, z) dice cuántos metros
+// se adentra cada punto en ella; en el borde se hunde bajo la piel y el corte sale limpio.
+function shell(head, thickness, depth) {
+  const { position, normal, uv } = head.attributes
+  const [positions, normals, uvs] = [[], [], []]
+  const { count } = position
+  const offsets = Array.from({ length: count }, (_, i) =>
+    Math.min(Math.max(depth(position.getX(i), position.getY(i), position.getZ(i)) * 0.8, -0.004), thickness))
+  for (let i = 0; i < count; i += 3) {
+    if (Math.max(offsets[i], offsets[i + 1], offsets[i + 2]) <= 0) continue
+    for (let k = i; k < i + 3; k++) {
+      positions.push(
+        position.getX(k) + normal.getX(k) * offsets[k],
+        position.getY(k) + normal.getY(k) * offsets[k],
+        position.getZ(k) + normal.getZ(k) * offsets[k],
+      )
+      normals.push(normal.getX(k), normal.getY(k), normal.getZ(k))
+      uvs.push(uv.getX(k), uv.getY(k))
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  return geometry
+}
+
+// Raya de pintura sobre la mejilla.
+const warPaint = (face, side) => sheet(14, 5, (u, v) => {
+  const angle = side * 0.56 + (0.5 - u) * 0.6
+  const ny = -0.135 + v * 0.13 - Math.abs(angle) * 0.03
+  const flat = Math.sqrt(1 - ny * ny) * 1.013
+  return sculpt(Math.sin(angle) * flat, ny, -Math.cos(angle) * flat, face)
+})
+
+// Gafas de una pieza que rodean la cara, con hueco para la nariz.
+function addGlasses(add) {
+  const at = (u, v) => {
+    const angle = (0.5 - u) * 1.9
+    const bottom = -0.008 + near(angle, 0, 0.14) * 0.02 + Math.abs(angle) ** 3 * 0.012
+    return [Math.sin(angle) * 0.084, bottom + v * (0.036 - bottom), 0.002 - Math.cos(angle) * 0.108]
+  }
+  add('lens', sheet(36, 4, at))
+  add('rubber', sweep(Array.from({ length: 9 }, (_, i) => at(i / 8, 1)), 0.0028, { steps: 28 }))
+  for (const u of [0, 1]) {
+    const side = u ? -1 : 1
+    add('rubber', sweep([at(u, 0.85), [side * 0.079, 0.028, -0.03], [side * 0.08, 0.018, 0.016]], 0.003, { steps: 8 }))
+  }
+}
+
+// Nacimiento del pelo: alto en la frente y bajo en la nuca.
+const hairline = (z) => 0.064 - ramp(z, -0.075, -0.005) * 0.062 - ramp(z, 0.0, 0.07) * 0.055
+
+const dome = (x, y, z, open = 0.5) =>
+  new THREE.SphereGeometry(1, 36, 16, 0, Math.PI * 2, 0, Math.PI * open).scale(x, y, z)
+
+const ring = (x, z, thickness) =>
+  new THREE.TorusGeometry(1, thickness, 8, 36).rotateX(Math.PI / 2).scale(x, (x + z) / 2, z)
+
+const HATS = {
+  helmet(add, { camoHelmet }) {
+    const turn = [0.3, 0, 0]
+    const at = [0, 0.03, 0.006]
+    const cover = camoHelmet ? 'uniform' : 'hard'
+    add(cover, dome(0.105, 0.108, 0.125, 0.56), at, turn)
+    add('rubber', ring(0.103, 0.123, 0.045).translate(0, -0.02, 0), at, turn)
+    add('hard', box(0.036, 0.044, 0.014), [0, 0.092, -0.113], [0.55, 0, 0])
+    add('rubber', box(0.02, 0.026, 0.01), [0, 0.094, -0.121], [0.55, 0, 0])
+    add('gear', box(0.1, 0.012, 0.05), [0, 0.136, 0.0], [0.1, 0, 0])
+    add('gear', box(0.07, 0.05, 0.016), [0, 0.06, 0.128], [-0.25, 0, 0])
+    for (const side of [-1, 1]) {
+      add('hard', box(0.014, 0.022, 0.1), [side * 0.106, 0.036, 0.0], [0.25, 0, 0])
+      for (let i = 0; i < 4; i++) add('rubber', box(0.017, 0.006, 0.008), [side * 0.106, 0.043 - i * 0.0055, -0.033 + i * 0.022], [0.25, 0, 0])
+      add('team', box(0.006, 0.03, 0.045, { round: 0.002 }), [side * 0.1, 0.078, 0.012], [0, 0, side * 0.5])
+      add('gear', sweep([[side * 0.088, 0.01, -0.02], [side * 0.072, -0.05, -0.03], [side * 0.04, -0.1, -0.052], [0, -0.116, -0.066]], 0.0035, { wide: 1.6 }))
+    }
+  },
+  cap(add) {
+    const turn = [0.1, 0, 0]
+    add('uniform', dome(0.086, 0.088, 0.105), [0, 0.034, 0.002], turn)
+    add('gear', ring(0.0865, 0.1055, 0.03), [0, 0.036, 0.002], turn)
+    const brim = new THREE.BoxGeometry(0.155, 0.006, 0.085, 20, 1, 10)
+    const { position } = brim.attributes
+    for (let i = 0; i < position.count; i++) {
+      const forward = 0.5 - position.getZ(i) / 0.085
+      const x = position.getX(i) * (1 - 0.32 * forward ** 3)
+      position.setXYZ(i, x, position.getY(i) - 3.4 * x * x, position.getZ(i) + 5 * x * x * (1 - forward * 0.4))
+    }
+    brim.computeVertexNormals()
+    add('uniform', brim, [0, 0.044, -0.135], [-0.12, 0, 0])
+    add('team', box(0.05, 0.03, 0.006, { round: 0.002 }), [0, 0.076, -0.094], [0.42, 0, 0])
+    add('gear', ellipsoid(0.008, 0.005, 0.008, 10, 8), [0, 0.123, 0.0])
+  },
+  boonie(add) {
+    add('uniform', dome(0.088, 0.082, 0.106), [0, 0.04, 0.002], [0.06, 0, 0])
+    const profile = [[0.084, 0.006], [0.1, 0.004], [0.13, -0.006], [0.158, -0.02], [0.16, -0.024], [0.13, -0.011], [0.1, -0.001], [0.084, 0]]
+    const brim = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 56)
+    const { position } = brim.attributes
+    for (let i = 0; i < position.count; i++) {
+      const [x, z] = [position.getX(i), position.getZ(i)]
+      const reach = ramp(Math.hypot(x, z), 0.09, 0.16)
+      position.setY(i, position.getY(i) + reach * 0.01 * Math.sin(Math.atan2(z, x) * 5 + 1))
+    }
+    brim.scale(1, 1, 1.16).computeVertexNormals()
+    add('uniform', brim, [0, 0.042, 0.002], [0.06, 0, 0])
+    add('gear', column([{ y: 0.012, rx: 0.0895, rz: 0.108 }, { y: -0.012, rx: 0.0915, rz: 0.11 }], { steps: 2, tile: 0.1 }), [0, 0.056, 0.002], [0.06, 0, 0])
+    add('team', box(0.03, 0.026, 0.006, { round: 0.002 }), [0, 0.06, -0.107], [0.1, 0, 0])
+  },
+  beanie(add) {
+    const turn = [0.24, 0, 0]
+    add('knit', dome(0.087, 0.1, 0.106), [0, 0.03, 0.004], turn)
+    add('knit', column([
+      { y: 0.03, rx: 0.088, rz: 0.106 }, { y: 0.026, rx: 0.093, rz: 0.112 }, { y: -0.012, rx: 0.094, rz: 0.113 }, { y: -0.017, rx: 0.088, rz: 0.106 },
+    ], { radial: 44, tile: 0.3 }), [0, 0.03, 0.004], turn)
+    add('team', box(0.032, 0.026, 0.006, { round: 0.002 }), [0, 0.062, -0.111], [0.24, 0, 0])
+  },
+}
+
+const HAIR = {
+  short() {},
+  ponytail(add) {
+    add('hair', ellipsoid(0.026, 0.026, 0.022), [0, 0.06, 0.1])
+    add('team', new THREE.TorusGeometry(0.018, 0.006, 8, 20), [0, 0.066, 0.118], [-0.35, 0, 0])
+    add('hair', sweep(
+      [[0, 0.064, 0.115], [0, 0.066, 0.15], [0, 0.01, 0.172], [0, -0.08, 0.158], [0.006, -0.16, 0.146]],
+      (t) => 0.004 + 0.027 * Math.sin(Math.PI * (0.16 + t * 0.84)) ** 0.8, { wide: 1.25, steps: 30, radial: 16 },
+    ))
+  },
+  braid(add) {
+    for (let i = 0; i < 11; i++) {
+      const t = i / 10
+      const size = 0.025 * (1 - t * 0.45)
+      const sway = (i % 2 ? 1 : -1) * 0.006
+      add('hair', ellipsoid(size, 0.021, size * 0.9, 14, 10), [0.03 * t + sway, -0.05 - t * 0.19, 0.088 + Math.sin(t * 2.6) * 0.034], [0, 0, sway * 70])
+    }
+    add('team', new THREE.TorusGeometry(0.01, 0.005, 8, 16).rotateX(Math.PI / 2), [0.03, -0.25, 0.104])
+  },
+  bun(add) {
+    add('hair', ellipsoid(0.042, 0.038, 0.034, 24, 18), [0, -0.01, 0.114])
+    add('team', new THREE.TorusGeometry(0.03, 0.005, 8, 24), [0, -0.01, 0.098])
+  },
+}
+
+function addGoggles(add, at, turn, band) {
+  add('rubber', panel(0.156, 0.068, 0.036, { bend: 5 }), at, turn)
+  add('lens', panel(0.136, 0.05, 0.02, { bend: 5 }).translate(0, 0, -0.012), at, turn)
+  add('gear', column([
+    { y: 0.014, rx: band.x, rz: band.z }, { y: -0.014, rx: band.x, rz: band.z },
+  ], { radial: 44, steps: 2, tile: 0.1 }), band.at, turn)
+}
+
+function addHeadset(add, band) {
+  for (const side of [-1, 1]) {
+    add('hard', new THREE.CylinderGeometry(0.03, 0.034, 0.026, 26).rotateZ(-side * Math.PI / 2), [side * 0.094, -0.002, 0.012])
+    add('rubber', new THREE.TorusGeometry(0.029, 0.008, 10, 26).rotateY(Math.PI / 2), [side * 0.08, -0.002, 0.012])
+    add('gear', box(0.006, 0.026, 0.02), [side * 0.108, -0.002, 0.012])
+  }
+  add('rubber', sweep([[-0.096, -0.022, -0.004], [-0.088, -0.05, -0.05], [-0.052, -0.058, -0.094], [-0.022, -0.054, -0.11]], 0.0028))
+  add('rubber', ellipsoid(0.01, 0.007, 0.007, 12, 8), [-0.02, -0.054, -0.11])
+  if (band) add('hard', sweep([[-0.095, 0.01, 0.012], [-0.088, 0.075, 0.012], [0, 0.131, 0.012], [0.088, 0.075, 0.012], [0.095, 0.01, 0.012]], 0.005, { wide: 1 }))
+}
+
+/** Cabeza completa: cara, pelo, gorro y equipo. */
+export function addHead(add, body, face) {
+  const head = headGeometry(face)
+  const female = body.build === 'female'
+  const covered = body.face === 'balaclava'
+  add('skin', head.clone())
+
+  for (const side of [-1, 1]) {
+    const eye = [side * EYE.x, EYE.y, -0.0655]
+    add('paint', tint(ellipsoid(0.0132, 0.0125, 0.0125, 20, 14), 0xf2ede4), eye)
+    add('paint', tint(ellipsoid(0.0062, 0.0062, 0.003, 16, 10), female ? 0x3f6b4a : 0x4a3220), [eye[0], eye[1], -0.0768])
+    add('paint', tint(ellipsoid(0.0031, 0.0031, 0.002, 12, 8), 0x0d0a09), [eye[0], eye[1], -0.0789])
+    add('skin', new THREE.SphereGeometry(0.0145, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.43), eye, [-0.44, 0, 0])
+    add('skin', new THREE.SphereGeometry(0.0142, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.3), eye, [Math.PI + 0.3, 0, 0])
+    if (female) add('paint', tint(new THREE.TorusGeometry(0.0138, 0.0011, 6, 20, Math.PI), 0x150e0c), [eye[0], eye[1] + 0.0035, -0.0715], [-0.5, 0, 0])
+    const arch = female ? 0.0026 : 0.0038
+    add('paint', tint(sweep([
+      [side * 0.013, 0.036, -0.0925], [side * 0.03, 0.0405, -0.0905], [side * 0.05, 0.035, -0.0775],
+    ], (t) => arch * (1 - t * 0.55), { steps: 12, radial: 8 }), body.hair))
+    add('skin', ellipsoid(0.008, 0.026, 0.016, 18, 14), [side * 0.0765, 0.002, 0.008], [0.1, side * 0.35, 0])
+    add('skin', new THREE.TorusGeometry(0.016, 0.0042, 8, 20).scale(0.8, 1.35, 1).rotateY(side * (Math.PI / 2 - 0.35)), [side * 0.082, 0.004, 0.01])
+  }
+  const lips = female ? 0xa4524a : new THREE.Color(body.skin).multiplyScalar(0.66)
+  if (!covered) {
+    add('paint', tint(ellipsoid(female ? 0.0185 : 0.02, 0.0036, 0.005, 20, 10), lips), [0, -0.0455, -0.0925])
+    add('paint', tint(ellipsoid(female ? 0.0165 : 0.018, female ? 0.0048 : 0.004, 0.0052, 20, 10), lips), [0, -0.0525, -0.0925])
+  }
+
+  if (!covered) {
+    const tight = body.head === 'cap' || body.head === 'boonie' || body.head === 'beanie'
+    const volume = tight ? 0.004 : female ? 0.013 : 0.009
+    add('hair', shell(head, volume, (x, y, z) => y - hairline(z)))
+    HAIR[body.hairStyle](add)
+    if (female && body.hairStyle !== 'bun') {
+      for (const side of [-1, 1]) {
+        add('hair', sweep([[side * 0.05, 0.072, -0.072], [side * 0.072, 0.035, -0.058], [side * 0.077, -0.02, -0.04], [side * 0.07, -0.05, -0.035]], (t) => 0.0065 * (1 - t * 0.8), { wide: 0.8, steps: 14, radial: 8 }))
+      }
+    }
+  }
+  if (body.beard) {
+    add('hair', shell(head, 0.007, (x, y, z) => Math.min(
+      -0.024 - ramp(Math.abs(x), 0.02, 0.05) * 0.006 - y, 0.012 - z, Math.max(Math.abs(x) - 0.022, Math.abs(y + 0.049) - 0.008),
+    )))
+  }
+  if (covered) add('knit', shell(head, 0.006, (x, y, z) => Math.max(Math.abs(y - 0.018) - 0.023, z + 0.035)))
+  if (body.face === 'paint') for (const side of [-1, 1]) add('paint', tint(warPaint(face, side), 0x1b1715))
+  if (body.face === 'glasses') addGlasses(add)
+  if (body.goggles) {
+    if (covered) addGoggles(add, [0, 0.018, -0.102], [0, 0, 0], { x: 0.085, z: 0.1, at: [0, 0.018, 0] })
+    else addGoggles(add, [0, 0.096, -0.118], [0.55, 0, 0], { x: 0.108, z: 0.126, at: [0, 0.06, 0.008] })
+  }
+  if (body.head) HATS[body.head](add, { camoHelmet: !covered })
+  if (body.headset) addHeadset(add, body.head !== 'helmet' && body.head !== 'cap')
+}

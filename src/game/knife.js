@@ -49,7 +49,8 @@ function bladeGeometry(part) {
   return geometry
 }
 
-function createModel() {
+/** Modelo del cuchillo: la hoja crece hacia +x. */
+export function createKnifeModel() {
   const group = new THREE.Group()
   const add = (geometry, material, x = 0, y = 0, z = 0) => {
     const mesh = new THREE.Mesh(geometry, material)
@@ -92,9 +93,15 @@ function createModel() {
   return group
 }
 
+/** Lo coloca quieto en el puño de una mano, como hijo suyo. */
+export function holdKnife(knife, side) {
+  knife.position.set(-side * GRIP.x, GRIP.y, GRIP.z)
+  knife.rotation.set(TILT, ANGLE, 0, 'YXZ')
+}
+
 // El cuchillo vive en la escena, no en la mano, para poder pasar de una a otra.
 export function createKnife() {
-  const group = createModel()
+  const group = createKnifeModel()
   let trick = null
   let flourishes = 0
   let hits = 0

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createHand, createHandMaterials } from './hand.js'
+import { createHand, createHandMaterials, createSleeveMaterials } from './hand.js'
 import { createKnife } from './knife.js'
 import { RUN_SPEED } from './physics.js'
 import { sample, TRICKS } from './tricks.js'
@@ -10,7 +10,7 @@ const WIDE = 1.25 // con menos anchura que esta se aleja la vista para que quepa
 
 // Manos en primera persona: tienen su propia escena y cámara.
 // Con `calm` el cuchillo no se mueve solo.
-export function createHands({ skin, outfit, reflections, calm }) {
+export function createHands({ skin, body, team, reflections, calm }) {
   const scene = new THREE.Scene()
   scene.environment = reflections
   scene.environmentIntensity = 0.55
@@ -26,7 +26,7 @@ export function createHands({ skin, outfit, reflections, calm }) {
   Object.assign(light.shadow.camera, { left: -0.7, right: 0.7, top: 0.7, bottom: -0.7, near: 0.1, far: 4 })
   scene.add(light, light.target)
 
-  const materials = createHandMaterials(skin, outfit)
+  const materials = { ...createHandMaterials(skin, body), ...createSleeveMaterials(body, team) }
   const hands = [-1, 1].map((side) => {
     const hand = createHand(side, materials)
     scene.add(hand.group)

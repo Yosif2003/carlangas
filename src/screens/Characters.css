@@ -1,0 +1,42 @@
+.characters { gap: 0.7rem; padding-block: 1rem; }
+.characters .panel-title { font-size: clamp(1.75rem, 7vh, 3rem); }
+.characters .menu { flex-flow: row wrap; }
+
+.cast {
+  display: grid;
+  width: min(24rem, 100%);
+  background: var(--night);
+}
+.cast-duo { grid-template-columns: 1fr 1fr; width: min(46rem, 100%); }
+.cast-view {
+  grid-column: 1 / -1;
+  height: clamp(11rem, 100svh - 16.5rem, 32rem);
+  overflow: hidden;
+  background: #3b7c80;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.cast-view:active { cursor: grabbing; }
+.cast-view canvas { display: block; }
+
+.cast-player {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-top: 4px solid var(--player);
+  text-align: center;
+}
+.cast-player p { font-size: 1.125rem; line-height: 1.2; }
+.cast-arrow {
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 0;
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--cream);
+  background: var(--sky);
+  cursor: pointer;
+}
+.cast-arrow:focus-visible, .cast-arrow:hover { outline: none; color: var(--night); background: var(--mustard); }

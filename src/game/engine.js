@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { OUTFITS } from './character.js'
 import { createControls } from './controls.js'
 import { buildLandscape, THEMES } from './landscape.js'
 import { createResolution } from './resolution.js'
@@ -14,14 +13,15 @@ const VIBRATION = {
 }
 
 /**
- * Crea un nivel dentro de `container`, con un jugador por cada skin de manos.
+ * Crea un nivel dentro de `container`. looks: el aspecto de cada jugador,
+ * [{ skin: manos, body: personaje }], uno o dos.
  * Con dos, la pantalla se parte. Avisa con: onPause(), onWin(segundos, jugador),
  * onEvent(nombre) y onFrame(segundos, [{ hint, progress }]).
  */
-export function createGame(container, level, skins, { onPause, onWin, onEvent, onFrame }) {
+export function createGame(container, level, looks, { onPause, onWin, onEvent, onFrame }) {
   const { hints } = level
   const theme = THEMES[level.theme]
-  const players = skins.length
+  const players = looks.length
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   // Con dos jugadores todo se dibuja dos veces: se parte de menos resolución.
   const adaptResolution = createResolution(
@@ -49,8 +49,8 @@ export function createGame(container, level, skins, { onPause, onWin, onEvent, o
 
   const landscape = buildLandscape(scene, level)
   const reflections = createReflections(renderer)
-  const runners = skins.map((skin, i) => createRunner({
-    level, index: i, players, skin, reflections, calm, outfit: OUTFITS[i],
+  const runners = looks.map(({ skin, body }, i) => createRunner({
+    level, index: i, players, skin, body, reflections, calm,
   }))
   for (const { character } of runners) scene.add(character.group)
 

@@ -31,6 +31,12 @@ Si Windows pregunta, permite a Node.js el acceso a redes privadas. Si el móvil 
 
 La sala de los móviles vive en el propio servidor y nada sale de la red local. Cualquiera que esté en ella puede abrir el juego, así que úsalo en una red de confianza.
 
+## Personajes
+
+Antes de cada partida se elige entre seis: Bisonte, Coyote y Cuervo (hombres) y Cobra, Lince y Jaguar (mujeres). A dos jugadores cada uno elige el suyo, y es el que ve el otro. El brazalete y los parches llevan el color del jugador: naranja el 1 y azul el 2.
+
+Para añadir otro basta con una entrada más en `src/services/bodySkin.js`.
+
 ## Controles
 
 | | 1 jugador | Jugador 1 | Jugador 2 | DualSense |
@@ -58,7 +64,7 @@ El DualSense se empareja por Bluetooth desde el sistema operativo; los pasos est
 ## Carpetas
 
 - `server/`: servidor de la red local y salas que unen el juego con los móviles.
-- `src/game/`: motor, física, niveles, paisaje, manos y cuchillo.
+- `src/game/`: motor, física, niveles, paisaje, personajes, manos y cuchillo.
 - `src/phone/`: el mando que se abre en el móvil.
-- `src/services/`: sonido, música, mandos y datos guardados.
+- `src/services/`: sonido, música, mandos, aspecto de los personajes y datos guardados.
 - `src/screens/` y `src/components/`: menús y pantallas.

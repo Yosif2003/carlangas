@@ -63,6 +63,8 @@ const wave = (t) => 0.5 + 0.5 * Math.sin(t * Math.PI * 2)
 const line = (t, at, width) => Math.max(0, 1 - Math.abs(t - at) / width)
 const gray = (shade, height) => [shade, shade, shade, height]
 
+const wrap = (t) => t - Math.floor(t)
+
 // (u, v) de 0 a 1 → [rojo, verde, azul, relieve]
 const PAINT = {
   skin(u, v) {
@@ -148,6 +150,50 @@ const PAINT = {
     const tone = cell(Math.floor(along), 0, 101) * 0.12
     return gray(0.5 + gap * 0.24 + grain * 0.2 + tone, gap * 0.7 + grain * 0.3)
   },
+  // Camuflaje de cuatro colores sobre tela antidesgarro.
+  camo(u, v, colors) {
+    const bend = (layers(u, v, 7, 7, 3, 120) - 0.5) * 0.16
+    const spot = (seed, count) => layers(wrap(u + bend), wrap(v - bend), count, count, 3, seed)
+    let tone = colors[0]
+    if (spot(124, 4) > 0.52) tone = colors[1]
+    if (spot(131, 5) > 0.57) tone = colors[2]
+    if (spot(138, 6) > 0.61) tone = colors[3]
+    const thread = noise(u, v, 128, 16, 142) * 0.5 + noise(u, v, 16, 128, 143) * 0.5
+    const ripstop = Math.max(line(wrap(u * 32), 0.5, 0.2), line(wrap(v * 32), 0.5, 0.2))
+    const wrinkle = layers(u, v, 5, 9, 4, 144)
+    const shade = 0.8 + thread * 0.14 + ripstop * 0.05 + wrinkle * 0.2
+    return [...tone.map((value) => value * shade), thread * 0.2 + ripstop * 0.14 + wrinkle * 0.66]
+  },
+  // Nailon grueso de mochilas y bolsillos.
+  cordura(u, v) {
+    const over = (Math.floor(u * 48) + Math.floor(v * 48)) % 2
+    const thread = over ? wave(u * 48) : wave(v * 48)
+    const wear = layers(u, v, 4, 4, 4, 150)
+    return gray(0.62 + thread * 0.2 + wear * 0.24, thread * 0.8 + over * 0.2)
+  },
+  // Cinchas cosidas del chaleco, para colgar bolsillos.
+  webbing(u, v) {
+    const row = wrap(v * 6)
+    const strap = row > 0.2 && row < 0.78
+    const [shade, , , height] = PAINT.cordura(u, v)
+    if (!strap) return gray(shade * 0.72, height * 0.25)
+    const edge = Math.min(line(row, 0.2, 0.07) + line(row, 0.78, 0.07), 1)
+    const stitch = line(wrap(u * 6), 0.5, 0.09) * (wave(v * 90) * 0.6 + 0.4)
+    return gray(0.72 + wave(u * 96) * 0.1 + height * 0.14 - edge * 0.16 - stitch * 0.3, 0.75 + height * 0.2 - edge * 0.25 - stitch * 0.45)
+  },
+  // Plástico duro con arañazos.
+  polymer(u, v) {
+    const grain = noise(u, v, 128, 128, 160)
+    const scratch = Math.max(1 - Math.abs(layers(u, v, 3, 22, 3, 161) - 0.5) * 46, 0)
+    const wear = layers(u, v, 4, 4, 3, 164)
+    return gray(0.72 + grain * 0.1 + wear * 0.16 + scratch * 0.12, grain * 0.7 - scratch * 0.3 + 0.2)
+  },
+  // Mechones a lo largo de v.
+  hair(u, v) {
+    const bend = noise(u, v, 6, 3, 170) * 0.05
+    const strand = noise(wrap(u + bend), v, 96, 3, 171) * 0.6 + noise(wrap(u + bend), v, 40, 2, 172) * 0.4
+    return gray(0.5 + strand * 0.55, strand)
+  },
   needles(u, v) {
     const streak = noise(u, v, 48, 5, 110)
     const tuft = layers(u, v, 10, 6, 3, 111)
@@ -155,14 +201,20 @@ const PAINT = {
   },
 }
 
+/** Nombre de la textura de camuflaje con esos cuatro colores. */
+export const camoName = (colors) => `camo:${colors.join()}`
+
 const cache = new Map()
 
+// Un nombre puede llevar colores: 'camo:#445533,#223311…'
 function paint(name) {
+  const [kind, list] = name.split(':')
+  const colors = list?.split(',').map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255))
   const color = new Uint8ClampedArray(SIZE * SIZE * 4)
   const relief = new Uint8ClampedArray(SIZE * SIZE * 4)
   for (let y = 0, i = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++, i += 4) {
-      const [r, g, b, h] = PAINT[name](x / SIZE, 1 - (y + 1) / SIZE)
+      const [r, g, b, h] = PAINT[kind](x / SIZE, 1 - (y + 1) / SIZE, colors)
       color.set([r * 255, g * 255, b * 255, 255], i)
       relief.set([h * 255, h * 255, h * 255, 255], i)
     }

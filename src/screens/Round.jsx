@@ -5,6 +5,7 @@ import Panel from '../components/Panel'
 import { createGame } from '../game/engine'
 import { useEscape } from '../hooks/useEscape'
 import { formatTime, getBestTime, saveTime } from '../services/bestTime'
+import { getBodySkin } from '../services/bodySkin'
 import { getHandSkin } from '../services/handSkin'
 import { duckMusic, playMusic } from '../services/music'
 import { blockPadMenu } from '../services/padMenu'
@@ -44,8 +45,10 @@ export default function Round({ level, players, onExit, onNext }) {
     const hints = hud.current.querySelectorAll('.game-hint')
     const bars = hud.current.querySelectorAll('progress')
     try {
-      const skins = Array.from({ length: players }, (_, player) => getHandSkin(player))
-      game.current = createGame(container.current, level, skins, {
+      const looks = Array.from({ length: players }, (_, player) => ({
+        skin: getHandSkin(player), body: getBodySkin(player),
+      }))
+      game.current = createGame(container.current, level, looks, {
         onPause: () => setStatus('paused'),
         onWin: (seconds, player) => {
           playGameSound('win')

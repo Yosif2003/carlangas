@@ -1,28 +1,37 @@
 import * as THREE from 'three'
 import { loft } from './geometry.js'
-import { texture } from './textures.js'
+import { camoName, texture } from './textures.js'
 
-const NAIL = 0xd59a82
-const RELIEF = { finger: 1.2, skin: 0.8, leather: 1.6, bandage: 2, cloth: 1.6, rib: 2.5 }
+const NAIL = new THREE.Color(0xe8b3a0)
+const RELIEF = { finger: 1.2, skin: 0.8, leather: 1.6, bandage: 2, cloth: 1.6, camo: 1.4, cordura: 2 }
 
 const surface = (name, color, [x, y] = [1, 1], roughness = 0.75) =>
-  new THREE.MeshStandardMaterial({ color, roughness, bumpScale: RELIEF[name], ...texture(name, x, y) })
+  new THREE.MeshStandardMaterial({ color, roughness, bumpScale: RELIEF[name.split(':')[0]], ...texture(name, x, y) })
 
-/** Materiales de las manos según la skin elegida y la ropa del jugador. */
-export function createHandMaterials(skin, outfit) {
+/** Materiales de las manos según la skin elegida; la piel es la del personaje. */
+export function createHandMaterials(skin, body) {
   const part = (name) => {
     const kind = skin.texture[name]
     const bare = kind === 'skin'
-    return surface(bare && name !== 'palm' ? 'finger' : kind, skin[name], [1, 1], bare ? 0.58 : 0.72)
+    return surface(bare && name !== 'palm' ? 'finger' : kind, bare ? body.skin : skin[name], [1, 1], bare ? 0.58 : 0.72)
   }
   return {
     palm: part('palm'),
     fingers: part('fingers'),
     tips: part('tips'),
-    nail: skin.texture.tips === 'skin' && new THREE.MeshStandardMaterial({ color: NAIL, roughness: 0.5 }),
+    nail: skin.texture.tips === 'skin' && new THREE.MeshStandardMaterial({
+      color: NAIL.clone().lerp(new THREE.Color(body.skin), 0.55), roughness: 0.5,
+    }),
     strap: skin.strap && surface(skin.texture.palm, skin.strap, [2, 0.3]),
-    sleeve: surface('cloth', outfit.hoodie, [2, 3], 0.95),
-    cuff: surface('rib', outfit.cuff, [2, 1], 0.95),
+  }
+}
+
+/** Materiales de la manga del uniforme, para verla en primera persona. */
+export function createSleeveMaterials(body, team) {
+  return {
+    sleeve: surface(camoName(body.camo), 0xffffff, [1, 1.3], 0.95),
+    cuff: surface('cordura', body.gear, [2, 0.6], 0.9),
+    band: surface('cloth', team, [2, 0.4], 0.85),
   }
 }
 
@@ -45,7 +54,7 @@ function phalanx(length, start, end, last) {
 }
 
 // Una mano con su antebrazo. El origen está en la muñeca, los dedos apuntan a -z
-// y el dorso mira a +y. side: -1 izquierda, 1 derecha.
+// y el dorso mira a +y. side: -1 izquierda, 1 derecha. Sin manga si faltan sus materiales.
 export function createHand(side, materials) {
   const group = new THREE.Group()
   const add = (parent, geometry, material, x = 0, y = 0, z = 0) => {
@@ -56,18 +65,25 @@ export function createHand(side, materials) {
     return mesh
   }
 
-  // Manga con arrugas que se aprietan cerca del puño.
-  const sleeve = Array.from({ length: 30 }, (_, i) => {
-    const t = i / 29
-    const fold = Math.sin(t * 34 + Math.sin(t * 9) * 2) * 0.0035 * (1.3 - t)
-    const radius = 0.05 + t * 0.026 + fold
-    return { z: 0.6 - (1 - t) * 0.54, rx: radius * 1.04, ry: radius * 0.96, y: fold * 0.6 }
-  }).reverse()
-  add(group, loft(sleeve, 24), materials.sleeve)
-  add(group, loft([
-    { z: 0.085, rx: 0.045, ry: 0.041 }, { z: 0.08, rx: 0.051, ry: 0.047 }, { z: 0.06, rx: 0.053, ry: 0.049 },
-    { z: 0.035, rx: 0.05, ry: 0.046 }, { z: 0.029, rx: 0.045, ry: 0.041 }, { z: 0.034, rx: 0.036, ry: 0.032 },
-  ], 24), materials.cuff)
+  if (materials.sleeve) {
+    // Manga con arrugas que se aprietan cerca del puño.
+    const sleeve = Array.from({ length: 30 }, (_, i) => {
+      const t = i / 29
+      const fold = Math.sin(t * 34 + Math.sin(t * 9) * 2) * 0.0035 * (1.3 - t)
+      const radius = 0.05 + t * 0.026 + fold
+      return { z: 0.6 - (1 - t) * 0.54, rx: radius * 1.04, ry: radius * 0.96, y: fold * 0.6 }
+    }).reverse()
+    add(group, loft(sleeve, 24), materials.sleeve)
+    add(group, loft([
+      { z: 0.085, rx: 0.045, ry: 0.041 }, { z: 0.08, rx: 0.051, ry: 0.047 }, { z: 0.06, rx: 0.053, ry: 0.049 },
+      { z: 0.035, rx: 0.05, ry: 0.046 }, { z: 0.029, rx: 0.045, ry: 0.041 }, { z: 0.034, rx: 0.036, ry: 0.032 },
+    ], 24), materials.cuff)
+    // Brazalete con el color del jugador y cierre del puño.
+    add(group, loft([
+      { z: 0.26, rx: 0.056, ry: 0.052 }, { z: 0.256, rx: 0.067, ry: 0.062 }, { z: 0.214, rx: 0.065, ry: 0.06 }, { z: 0.21, rx: 0.054, ry: 0.05 },
+    ], 24), materials.band)
+    add(group, new THREE.BoxGeometry(0.03, 0.006, 0.034), materials.cuff, 0, 0.049, 0.058)
+  }
 
   add(group, loft([
     { z: 0.06, rx: 0.029, ry: 0.022 },

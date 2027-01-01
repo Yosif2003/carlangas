@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createCharacter } from './character.js'
+import { createCharacter, TEAMS } from './character.js'
 import { createHands } from './hands.js'
 import { startOf } from './level.js'
 import { createPlayer, RUN_SPEED, step } from './physics.js'
@@ -9,12 +9,14 @@ const EYES = 1.55
 const MAX_PITCH = 1.45
 
 /** Un jugador dentro del nivel: su cuerpo, sus manos, su cámara y por dónde va. */
-export function createRunner({ level, index, players, skin, outfit, reflections, calm }) {
+export function createRunner({ level, index, players, skin, body, reflections, calm }) {
   const { boxes, checkpoints, goal } = level
   const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 900)
   camera.rotation.order = 'YXZ'
-  const hands = createHands({ skin, outfit, reflections, calm })
-  const character = createCharacter({ outfit, skin, label: players === 2 && `J${index + 1}` })
+  const hands = createHands({ skin, body, team: TEAMS[index], reflections, calm })
+  const character = createCharacter({
+    body, skin, reflections, team: TEAMS[index], label: players === 2 && `J${index + 1}`,
+  })
   const position = new THREE.Vector3()
 
   let player
@@ -96,7 +98,7 @@ export function createRunner({ level, index, players, skin, outfit, reflections,
       return event
     },
     animate(dt) {
-      character.update(player, dt)
+      character.update(player, { yaw, pitch }, dt)
       hands.update(player, { yaw, pitch }, dt)
       if (calm) return
       const speed = Math.hypot(player.vel.x, player.vel.z)
