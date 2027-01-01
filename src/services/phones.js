@@ -5,8 +5,17 @@ import { PHONE_PATH, relayUrl } from './relayUrl.js'
 const KEY = 'carlangas:sala'
 const RETRY = 2000
 
-// status: 'off', 'connecting', 'ready' o 'unavailable' (este servidor no admite móviles)
-let state = { status: 'off', code: null, port: null, addresses: [], connected: [false, false, false, false] }
+// En localhost hay que buscar por qué dirección entran los móviles. Con cualquier otra, como
+// la de un servidor en internet, sirve la misma que ya está abierta aquí.
+const LOOPBACK = /^(localhost|127\.|\[::1\]|.*\.localhost$)/
+const { hostname, protocol, origin } = window.location
+const shared = !LOOPBACK.test(hostname)
+/** ¿Se juega desde internet? Entonces los móviles no necesitan la misma Wi-Fi. */
+export const ONLINE = shared && protocol === 'https:'
+
+// status: 'off', 'connecting', 'ready' o 'unavailable' (este servidor no admite móviles).
+// addresses: por dónde pueden entrar los móviles, como http://192.168.1.20:4173.
+let state = { status: 'off', code: null, addresses: [], connected: [false, false, false, false] }
 const inputs = [null, null, null, null]
 const sessions = [0, 0, 0, 0]
 const listeners = new Set()
@@ -44,7 +53,10 @@ function receive(message) {
     } catch {
       // Sin almacenamiento, al recargar habrá que escanear otra vez.
     }
-    update({ status: 'ready', code, port, addresses, connected: phones })
+    update({
+      status: 'ready', code, connected: phones,
+      addresses: shared ? [origin] : addresses.map((address) => `http://${address}:${port}`),
+    })
     send({ type: 'playing', value: playing })
   } else if (message.type === 'join') setConnected(message.player, true)
   else if (message.type === 'leave') setConnected(message.player, false)
@@ -94,5 +106,5 @@ export function setPhonesPlaying(value) {
 export const vibratePhone = (player, ms) => send({ type: 'vibrate', player, ms })
 
 /** Dirección que lleva el QR de un jugador. */
-export const phoneLink = ({ code, port }, address, player) =>
-  `http://${address}:${port}${PHONE_PATH}?sala=${code}&jugador=${player + 1}`
+export const phoneLink = ({ code }, address, player) =>
+  `${address}${PHONE_PATH}?sala=${code}&jugador=${player + 1}`

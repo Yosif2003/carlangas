@@ -14,6 +14,9 @@
   background: var(--sky);
 }
 
+/* En un móvil, letra más pequeña: así caben los menús, de pie y tumbado. */
+@media (max-height: 31rem), (max-width: 40rem) { :root { font-size: 1rem; } }
+
 *, *::before, *::after { box-sizing: border-box; }
 
 body { margin: 0; }

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Panel from '../components/Panel'
 import { LEVELS } from '../game/level'
 import { playBack, playSelect } from '../services/sound'
+import { TOUCH } from '../services/touch'
 import Characters from './Characters'
 import LevelSelect from './LevelSelect'
 import Round from './Round'
@@ -10,12 +11,12 @@ import Round from './Round'
 export default function Game({ players, onBack, onGarage }) {
   const [index, setIndex] = useState(0)
   const [step, setStep] = useState('characters') // 'characters', 'levels' o 'playing'
-  const [hasKeyboard] = useState(() => matchMedia('(any-pointer: fine)').matches)
 
-  if (!hasKeyboard) {
+  if (TOUCH && players > 1) {
     return (
-      <Panel title="Jugar" onBack={onBack}>
-        <p>De momento, Carlangas se juega con teclado y ratón. Ábrelo en un ordenador.</p>
+      <Panel title={`${players} jugadores`} onBack={onBack}>
+        <p>En el móvil se juega con 1 jugador.</p>
+        <p>Para jugar entre varios, abre Carlangas en un ordenador: ahí cada móvil se conecta como mando escaneando un QR.</p>
       </Panel>
     )
   }

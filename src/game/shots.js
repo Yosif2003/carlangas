@@ -1,7 +1,15 @@
-// Flechas y balones en el aire. No depende de three.js, así que se puede probar solo.
+// Flechas, balones y todo lo que lanzan los jefes. No depende de three.js, así que se puede probar solo.
 const KINDS = {
   arrow: { speed: 17, gravity: 7, size: 0.08, life: 3 },
   ball: { speed: 15, gravity: 11, size: 0.3, life: 3.6, bounce: 0.72 },
+  disc: { speed: 13, gravity: 0.6, size: 0.3, life: 2.4, bounce: 0.9 },
+  note: { speed: 10, gravity: 5, size: 0.3, life: 3, bounce: 0.85 },
+  bone: { speed: 14, gravity: 9, size: 0.25, life: 2.6, bounce: 0.5 },
+  log: { speed: 13, gravity: 10, size: 0.28, life: 3, bounce: 0.55 },
+  shoe: { speed: 15, gravity: 9, size: 0.28, life: 2.8, bounce: 0.6 },
+  bill: { speed: 11, gravity: 1, size: 0.25, life: 2.6, bounce: 0.3 },
+  // Persigue a quien tenga más cerca, girando como mucho esos radianes por segundo.
+  heart: { speed: 6.4, gravity: 0, size: 0.3, life: 4.2, bounce: 1, seek: 1.5 },
 }
 const STUCK = 1.2 // segundos que una flecha se queda clavada
 const BODY = { radius: 0.42, height: 1.75 }
@@ -23,6 +31,18 @@ export function blockedView(boxes, from, to) {
   return false
 }
 
+// Gira la trayectoria hacia el pecho del jugador más cercano.
+function steer({ pos, vel }, players, turn) {
+  const gap = (player) => Math.hypot(player.x - pos.x, player.z - pos.z)
+  const target = players.reduce((best, player) => (!best || gap(player) < gap(best) ? player : best), null)
+  if (!target) return
+  const wanted = Math.atan2(target.x - pos.x, target.z - pos.z)
+  const angle = Math.atan2(vel.x, vel.z)
+  const off = Math.atan2(Math.sin(wanted - angle), Math.cos(wanted - angle))
+  const [next, speed] = [angle + Math.min(Math.max(off, -turn), turn), Math.hypot(vel.x, vel.z)]
+  Object.assign(vel, { x: Math.sin(next) * speed, y: (target.y + 1 - pos.y) * 1.5, z: Math.cos(next) * speed })
+}
+
 export function createShots(boxes) {
   let list = []
 
@@ -33,8 +53,8 @@ export function createShots(boxes) {
     reset() {
       list = []
     },
-    /** Dispara de un punto a otro. turn lo desvía a un lado, en radianes. */
-    fire(kind, from, to, turn = 0) {
+    /** Dispara de un punto a otro. kind: qué vuela (ver KINDS); turn lo desvía a un lado, en radianes. */
+    fire({ kind, from, to, turn = 0 }) {
       const { speed, gravity } = KINDS[kind]
       const [dx, dz] = [to.x - from.x, to.z - from.z]
       const distance = Math.max(Math.hypot(dx, dz), 0.5)
@@ -50,11 +70,12 @@ export function createShots(boxes) {
     step(players, dt) {
       const hits = []
       for (const shot of list) {
-        const { gravity, size, bounce } = KINDS[shot.kind]
+        const { gravity, size, bounce, seek } = KINDS[shot.kind]
         const { pos, vel } = shot
         shot.time += dt
         if (shot.stuck) continue
         const before = { ...pos }
+        if (seek) steer(shot, players, seek * dt)
         vel.y -= gravity * dt
         for (const axis of ['x', 'y', 'z']) pos[axis] += vel[axis] * dt
         const box = boxes.find((one) => within(one, pos, size))

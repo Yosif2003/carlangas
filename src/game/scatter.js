@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { tint } from './assembler.js'
+import { BOSSES } from './bosses.js'
 import { createPickups } from './pickups.js'
 
-const MAX = { arrow: 40, ball: 12 }
-const WAVES = 3
+const MAX = { arrow: 40, boss: 24 }
+const WAVES = 4
 
 const merged = (...pieces) => mergeGeometries(pieces.map((piece) => {
   const loose = piece.index ? piece.toNonIndexed() : piece
@@ -61,9 +62,52 @@ function ballGeometry() {
   return ball
 }
 
+const paddle = (x, y, z) => new THREE.SphereGeometry(1, 16, 12).scale(x, y, z)
+
+// Lo que lanza cada jefe, del tamaño que tiene en shots.js.
+const MISSILES = {
+  ball: ballGeometry,
+  // Disco de vinilo.
+  disc: () => merged(
+    tint(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 36), 0x17171c),
+    ...[0.3, 0.24, 0.18].map((r) => tint(new THREE.TorusGeometry(r, 0.008, 6, 36).rotateX(Math.PI / 2).translate(0, 0.021, 0), 0x55555f)),
+    tint(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 28), 0xff4fa0), tint(new THREE.CylinderGeometry(0.02, 0.02, 0.06, 12), 0xfff1d0),
+  ),
+  // Dos corcheas unidas.
+  note: () => merged(...[-1, 1].flatMap((side) => [
+    tint(paddle(0.15, 0.11, 0.09).rotateZ(0.35).translate(side * 0.16 - 0.06, -0.2, 0), 0xffc233),
+    tint(new THREE.CylinderGeometry(0.026, 0.026, 0.5, 10).translate(side * 0.16 + 0.06, 0.03, 0), 0xffc233),
+  ]), tint(new THREE.BoxGeometry(0.37, 0.1, 0.07).translate(0.06, 0.27, 0), 0xf4512c)),
+  bone: () => merged(
+    tint(new THREE.CylinderGeometry(0.07, 0.07, 0.46, 16).rotateX(Math.PI / 2), 0xfbf3e0),
+    ...[-1, 1].flatMap((end) => [-1, 1].map((side) => tint(paddle(0.095, 0.085, 0.095).translate(side * 0.075, 0, end * 0.26), 0xfbf3e0))),
+  ),
+  log: () => merged(
+    tint(new THREE.CylinderGeometry(0.17, 0.17, 0.62, 20).rotateZ(Math.PI / 2), 0x8a5f38),
+    ...[-1, 1].flatMap((side) => [0.155, 0.1, 0.05].map((r, i) =>
+      tint(new THREE.CylinderGeometry(r, r, 0.012, 20).rotateZ(Math.PI / 2).translate(side * (0.312 + i * 0.006), 0, 0), i % 2 ? 0xa87546 : 0xe0b981))),
+  ),
+  shoe: () => merged(
+    tint(paddle(0.13, 0.05, 0.3).translate(0, -0.09, 0), 0xffffff), tint(paddle(0.115, 0.11, 0.27).translate(0, 0, 0.01), 0x2f7fe0),
+    tint(paddle(0.11, 0.17, 0.13).translate(0, 0.08, -0.13), 0x2f7fe0),
+    ...[0, 1, 2].map((i) => tint(new THREE.BoxGeometry(0.13, 0.018, 0.03).rotateX(0.4).translate(0, 0.12 - i * 0.02, i * 0.07), 0xffffff)),
+    ...[-1, 1].map((side) => tint(new THREE.BoxGeometry(0.012, 0.03, 0.24).rotateX(-0.35).translate(side * 0.112, 0, 0.02), 0xffc233)),
+  ),
+  // Una factura, con sus renglones.
+  bill: () => merged(
+    tint(new THREE.BoxGeometry(0.42, 0.02, 0.56), 0xfffdf3), tint(new THREE.BoxGeometry(0.3, 0.026, 0.05).translate(0, 0, -0.2), 0xe2344a),
+    ...[-0.1, -0.02, 0.06].map((z) => tint(new THREE.BoxGeometry(0.3, 0.025, 0.02).translate(0, 0, z), 0x77808a)),
+    tint(new THREE.BoxGeometry(0.14, 0.026, 0.06).translate(0.08, 0, 0.19), 0x2f9e5b),
+  ),
+  heart: heartGeometry,
+}
+// Cómo gira en el aire cada cosa; lo que no está aquí rueda hacia delante.
+const FLAT = ['disc', 'bill']
+const UPRIGHT = ['heart', 'note']
+
 /**
- * Lo que hay suelto por el nivel y lo que vuela: monedas, corazones, flechas, balones y las
- * ondas del jefe. shots es lo que devuelve createShots.
+ * Lo que hay suelto por el nivel y lo que vuela: monedas, corazones, flechas, lo que lanza el jefe
+ * y sus ondas. shots es lo que devuelve createShots.
  */
 export function createScatter(scene, level, shots, reflections) {
   const pickups = createPickups(level)
@@ -83,7 +127,11 @@ export function createScatter(scene, level, shots, reflections) {
     { mesh: many(coinGeometry(), metal, of('coin').length), items: of('coin'), spin: 2.6 },
     { mesh: many(heartGeometry(), red, of('heart').length), items: of('heart'), spin: 1.5 },
   ]
-  const flying = { arrow: many(arrowGeometry(), matte, MAX.arrow), ball: many(ballGeometry(), matte, MAX.ball) }
+  const missile = level.boss && BOSSES[level.boss.id].shot
+  const flying = {
+    arrow: many(arrowGeometry(), matte, MAX.arrow),
+    ...(missile && { [missile]: many(MISSILES[missile](), missile === 'heart' ? red : matte, MAX.boss) }),
+  }
   const waveMaterial = new THREE.MeshBasicMaterial({
     color: 0xffc233, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, fog: false,
   })
@@ -98,7 +146,11 @@ export function createScatter(scene, level, shots, reflections) {
 
   return {
     pickups,
-    update(time, dt, boss) {
+    /** Esconde monedas y corazones mientras presentan al jefe. */
+    hidePickups(hidden) {
+      for (const { mesh } of loose) mesh.visible = !hidden
+    },
+    update(time, boss) {
       for (const { mesh, items, spin } of loose) {
         let count = 0
         for (const { x, y, z, taken } of items) {
@@ -111,12 +163,15 @@ export function createScatter(scene, level, shots, reflections) {
         mesh.count = count
         mesh.instanceMatrix.needsUpdate = true
       }
-      const counts = { arrow: 0, ball: 0 }
+      const counts = Object.fromEntries(Object.keys(flying).map((kind) => [kind, 0]))
       for (const { kind, pos, vel } of shots.list) {
-        if (counts[kind] >= MAX[kind]) continue
+        if (counts[kind] >= flying[kind].instanceMatrix.count) continue
         dummy.position.copy(pos)
+        const aim = Math.atan2(vel.x, vel.z)
         if (kind === 'arrow') dummy.lookAt(ahead.copy(pos).sub(vel))
-        else dummy.rotation.set(-time * 11, Math.atan2(vel.x, vel.z), 0)
+        else if (FLAT.includes(kind)) dummy.rotation.set(0.12, aim + time * 12, 0.12)
+        else if (UPRIGHT.includes(kind)) dummy.rotation.set(0, aim, Math.sin(time * 9 + pos.x) * 0.25)
+        else dummy.rotation.set(-time * 11, aim, 0)
         dummy.updateMatrix()
         flying[kind].setMatrixAt(counts[kind]++, dummy.matrix)
       }

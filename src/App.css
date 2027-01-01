@@ -67,10 +67,15 @@
 /* Menú. Los largos se reparten en dos columnas cuando caben. */
 .menu-item:disabled { opacity: 0.4; cursor: default; }
 .menu { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
-@media (min-width: 44rem) {
+@media (min-width: 36rem) {
   .home .menu, .levels .menu { display: grid; grid-auto-flow: column; grid-template-rows: repeat(4, auto); justify-items: start; gap: 0.5rem 2rem; }
 }
-.levels .menu-item { text-align: left; }
+.levels .menu { gap: 0.5rem clamp(0.5rem, 1.6vw, 2rem); }
+.levels .menu-item { text-align: left; white-space: nowrap; font-size: clamp(1rem, min(3.6vh, 2.1vw), 1.7rem); }
+@media (max-width: 36rem) {
+  .levels .menu { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .levels .menu-item { width: 100%; }
+}
 
 .menu-item small {
   display: block;
@@ -174,6 +179,18 @@ a { color: var(--mustard); }
 .owners label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
 .owners input { width: 1.3rem; height: 1.3rem; margin: 0; accent-color: var(--mustard); }
 .owners input:focus-visible { outline: 3px solid var(--mustard); outline-offset: 3px; }
+
+/* Pantallas bajas: un móvil tumbado. */
+@media (max-height: 31rem) {
+  .screen { gap: 0.6rem; padding-block: 0.6rem; }
+  .home { justify-content: safe center; }
+  .panel-title { font-size: 1.75rem; }
+  .levels .panel-title { font-size: 1.4rem; }
+  .levels .menu { gap: 0.35rem 0.6rem; }
+  .levels .menu-item { padding: 0.25em 0.6em; line-height: 1.15; }
+  .levels .menu-item small { font-size: 0.95rem; line-height: 1.15; }
+  .panel-body { padding: 0.9rem 1.1rem; gap: 0.7rem; }
+}
 
 @media (hover: none) { .hint { display: none; } }
 

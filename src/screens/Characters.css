@@ -48,3 +48,20 @@
 .cast-quad .player-name { font-size: 1.1rem; }
 .cast-quad .cast-player { gap: 0.25rem; }
 .cast-quad .cast-arrow { width: 1.8rem; }
+
+/* En un móvil tumbado, el personaje a un lado y el menú al otro. */
+@media (max-height: 31rem) and (min-width: 36rem) {
+  .characters-solo {
+    display: grid;
+    grid-template: auto 1fr / minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: start;
+    column-gap: 1.25rem;
+    height: 100svh;
+    min-height: 0;
+  }
+  .characters-solo .cast { grid-row: 1 / -1; width: 100%; }
+  .characters-solo .cast-view { height: calc(100svh - 5.8rem); }
+  .characters-solo .panel-title { font-size: 1.5rem; }
+  .characters-solo .menu { max-height: calc(100svh - 4rem); overflow: auto; gap: 0.4rem; }
+}
+@media (max-width: 36rem) { .cast-view { height: clamp(11rem, 46svh, 26rem); } }

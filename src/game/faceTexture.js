@@ -7,6 +7,7 @@ const HEIGHT = 480
 const BRUSH = 2 // píxeles de cada pincelada
 
 const cache = new Map()
+const MOST = 16 // al retocar una foto sale una textura por cada cambio
 
 const smooth = (value, from, to) => {
   const t = Math.min(Math.max((value - from) / (to - from), 0), 1)
@@ -160,8 +161,13 @@ function draw(canvas, image, { points, skin }, jaw) {
  * piel lisa y se completa en cuanto carga la imagen.
  */
 export function faceTexture(body, jaw) {
-  const key = `${body.photo} ${jaw}`
+  const key = `${jaw} ${body.skin} ${JSON.stringify(body.points)} ${body.photo}`
   if (!cache.has(key)) {
+    if (cache.size >= MOST) {
+      const [oldest] = cache
+      oldest[1].dispose()
+      cache.delete(oldest[0])
+    }
     const canvas = document.createElement('canvas')
     canvas.width = WIDTH
     canvas.height = HEIGHT

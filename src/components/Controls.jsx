@@ -2,6 +2,7 @@ import { usePads } from '../hooks/usePads'
 import { usePhones } from '../hooks/usePhones'
 import { ownerOf } from '../services/gamepad'
 import { phoneSlots } from '../services/phones'
+import { TOUCH } from '../services/touch'
 import QuickPairing from './QuickPairing'
 
 const SOLO = [
@@ -58,6 +59,16 @@ export default function Controls({ players, bike }) {
   // La moto solo aparece cuando ya se ha comprado alguna.
   const withBike = (rows, key) => (bike ? [...rows, [[key], 'moto: subir o bajar']] : rows)
 
+  if (TOUCH) {
+    return (
+      <>
+        <p>Con el pulgar izquierdo corres; arrastrando el derecho, miras. Para trepar, salta contra la pared sin dejar de avanzar.</p>
+        {bike && <p>En la moto, mantén Saltar para subir y avanza hacia donde miras. El depósito se llena en el suelo.</p>}
+        <p className="upright">Gira el móvil: en horizontal se ve mucho mejor.</p>
+        <Devices names={devicesOf(0)} />
+      </>
+    )
+  }
   if (players === 1) {
     return (
       <>

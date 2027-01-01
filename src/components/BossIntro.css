@@ -1,0 +1,87 @@
+/* Presentación del jefe: franjas de cine, líneas de velocidad, caras y nombre. */
+.boss-intro { position: absolute; inset: 0; overflow: hidden; pointer-events: none; font-family: 'Bungee', sans-serif; }
+
+.boss-bar { position: absolute; z-index: 1; inset: 0 0 auto; height: 11%; background: var(--night); animation: bar-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+.boss-bar-low { inset: auto 0 0; display: flex; align-items: center; padding: 0 4vw; animation-name: bar-in-low; }
+.boss-bar small { font: 500 1.125rem/1 'Barlow Condensed', sans-serif; color: var(--cream); opacity: 0.75; }
+[data-named='true'] .boss-bar { animation: none; }
+
+.boss-level { position: absolute; left: 4vw; bottom: calc(11% + 1.5rem); font-size: clamp(1.25rem, 3vw, 2.25rem); color: var(--cream); text-shadow: 0.08em 0.08em var(--night); animation: rise 0.5s 0.3s backwards; }
+
+/* Rayas que salen del centro, solo por los bordes. */
+.boss-lines {
+  position: absolute;
+  inset: -20%;
+  background: repeating-conic-gradient(from 0deg at 62% 48%, transparent 0 5.2deg, rgb(255 241 208 / 55%) 5.4deg 5.9deg, transparent 6.2deg 9deg);
+  mask: radial-gradient(ellipse at 62% 48%, transparent 34%, #000 74%);
+  animation: speed 0.5s steps(3) infinite;
+}
+.boss-flash { position: absolute; inset: 0; background: var(--cream); animation: flash-out 0.45s ease-out forwards; }
+
+.boss-name { position: absolute; z-index: 2; right: 3vw; bottom: calc(11% - 1.5rem); max-width: 94vw; text-align: right; transform: rotate(-3deg); transform-origin: right bottom; }
+.boss-name h2 {
+  margin: 0;
+  font-size: clamp(2.5rem, 9.5vw, 8rem);
+  font-weight: 400;
+  line-height: 0.92;
+  text-transform: uppercase;
+  color: var(--mustard);
+  text-shadow: 0.03em 0.03em var(--night), 0.06em 0.06em var(--night), 0.09em 0.09em var(--night);
+  animation: slam 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards;
+}
+.boss-name p { display: inline-block; margin: 0.5rem 0 0; padding: 0.15em 0.7em 0.25em; font-size: clamp(1rem, 2.6vw, 2rem); color: var(--cream); background: #c4202b; animation: rise 0.4s 0.35s backwards; }
+
+/* Caras de quienes se enfrentan a él, en tarjetas inclinadas. */
+.duelists { position: absolute; top: 15%; left: 2.5vw; display: grid; gap: clamp(0.5rem, 1.6vh, 1rem) 1rem; }
+.duelists[data-count='3'], .duelists[data-count='4'] { grid-template-columns: auto auto; }
+.duelist {
+  margin: 0;
+  width: clamp(6rem, min(20vw, 34vh), 17rem);
+  border: clamp(4px, 0.5vw, 8px) solid var(--player);
+  background: var(--sky);
+  transform: skewX(-7deg);
+  box-shadow: 0.5rem 0.5rem 0 var(--night);
+  overflow: hidden;
+  animation: charge 0.5s cubic-bezier(0.15, 0.9, 0.3, 1.1) backwards;
+}
+.duelist:nth-child(2) { animation-delay: 0.12s; }
+.duelist:nth-child(3) { animation-delay: 0.24s; }
+.duelist:nth-child(4) { animation-delay: 0.36s; }
+.duelists:not([data-count='1']) .duelist { width: clamp(5rem, min(15vw, 25vh), 12rem); }
+.duelist svg { display: block; width: 100%; aspect-ratio: 1; transform: skewX(7deg) scale(1.16); filter: contrast(1.12) saturate(1.15); }
+.duelist-initial { display: grid; place-items: center; aspect-ratio: 1; font-size: clamp(3rem, 9vw, 7rem); color: var(--player); }
+.duelist figcaption { position: relative; padding: 0.1em 0.5em 0.2em; font-size: clamp(0.9rem, 1.6vw, 1.5rem); color: var(--night); background: var(--player); }
+
+.versus {
+  position: absolute;
+  top: 26%;
+  left: calc(2.5vw + clamp(6rem, min(20vw, 34vh), 17rem) + 1.5rem);
+  font-size: clamp(2.5rem, 7vw, 6.5rem);
+  line-height: 1;
+  color: #f4512c;
+  text-shadow: 0.04em 0.04em var(--cream), 0.09em 0.09em var(--night);
+  transform: rotate(-8deg);
+  animation: slam 0.4s 0.5s backwards;
+}
+.duelists[data-count='3'] ~ .versus, .duelists[data-count='4'] ~ .versus { top: 44%; left: calc(2.5vw + 2 * clamp(5rem, min(15vw, 25vh), 12rem) + 2.5rem); }
+
+@keyframes bar-in { from { transform: translateY(-100%); } }
+@keyframes bar-in-low { from { transform: translateY(100%); } }
+@keyframes rise { from { opacity: 0; transform: translateY(1rem); } }
+@keyframes speed { to { transform: rotate(9deg); } }
+@keyframes flash-out { to { opacity: 0; } }
+@keyframes slam { from { opacity: 0; transform: scale(2.6); } }
+@keyframes charge { from { transform: translateX(-120%) skewX(-7deg); } }
+
+/* En vertical: las caras arriba, en fila, y el nombre abajo. */
+@media (orientation: portrait) {
+  .duelists, .duelists[data-count='3'], .duelists[data-count='4'] { grid-auto-flow: column; grid-template-columns: none; top: 13%; }
+  .duelists .duelist { width: 24vw; }
+  .versus, .duelists[data-count='3'] ~ .versus, .duelists[data-count='4'] ~ .versus { top: 15%; left: 32vw; }
+  .boss-name h2 { font-size: 13vw; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boss-intro *, .boss-intro { animation: none !important; }
+  .boss-flash { display: none; }
+}

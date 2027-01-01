@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import BossIntro from '../components/BossIntro'
 import Controls from '../components/Controls'
 import Hearts from '../components/Hearts'
 import Menu from '../components/Menu'
 import Panel from '../components/Panel'
+import TouchPad from '../components/TouchPad'
+import { BOSSES } from '../game/bosses'
 import { createGame } from '../game/engine'
 import { useEscape } from '../hooks/useEscape'
 import { formatTime, getBestTime, saveTime } from '../services/bestTime'
@@ -12,7 +15,8 @@ import { getHandSkin } from '../services/handSkin'
 import { duckMusic, playMusic } from '../services/music'
 import { blockPadMenu } from '../services/padMenu'
 import { setPhonesPlaying } from '../services/phones'
-import { playGameSound, playSelect } from '../services/sound'
+import { playGameSound, playSelect, playShout } from '../services/sound'
+import { enterFullscreen, leaveFullscreen, tapTouch, TOUCH, touchActions, touchInput } from '../services/touch'
 import './Game.css'
 
 const MENUS = {
@@ -47,6 +51,8 @@ export default function Round({ level, players, onExit, onNext, onGarage }) {
   const [status, setStatus] = useState('ready')
   const [result, setResult] = useState(null)
   const [failed, setFailed] = useState(false)
+  const [intro, setIntro] = useState(null) // 'start', 'name' o null: la presentación del jefe
+  const boss = level.boss && BOSSES[level.boss.id]
 
   useEffect(() => {
     if (failed) return
@@ -72,15 +78,16 @@ export default function Round({ level, players, onExit, onNext, onGarage }) {
           setResult({ seconds, player, coins, rode, record: players === 1 && !rode && saveTime(level.id, seconds) })
           setStatus('won')
         },
-        onEvent: playGameSound,
-        onBoss: (fighting) => playMusic(fighting ? 'bicho' : level.id),
+        onEvent: (name) => (name === 'shout' ? playShout(boss) : playGameSound(name)),
+        onBoss: (fighting) => playMusic(fighting ? boss.music : level.id),
+        onIntro: setIntro,
         // Se escribe directamente para no repintar React en cada fotograma.
-        onFrame: (seconds, runners, { coins, boss }) => {
+        onFrame: (seconds, runners, { coins, boss: health }) => {
           clock.textContent = formatTime(seconds)
           if (purse.textContent !== String(coins)) purse.textContent = coins
           runners.forEach(({ hint, progress, hearts, fuel }, i) => {
-            foes[i].hidden = boss === null
-            foes[i].lastChild.value = boss ?? 0
+            foes[i].hidden = health === null
+            foes[i].lastChild.value = health ?? 0
             tanks[i].hidden = fuel === null
             tanks[i].lastChild.value = fuel ?? 0
             if (hints[i].textContent !== hint) hints[i].textContent = hint
@@ -102,7 +109,7 @@ export default function Round({ level, players, onExit, onNext, onGarage }) {
       game.current?.dispose()
       game.current = null
     }
-  }, [failed, level, players])
+  }, [boss, failed, level, players])
 
   useEffect(() => {
     playMusic(level.id)
@@ -119,6 +126,8 @@ export default function Round({ level, players, onExit, onNext, onGarage }) {
       setPhonesPlaying(false)
     }
   }, [status])
+
+  useEffect(() => (TOUCH ? leaveFullscreen : undefined), [])
 
   useEscape(() => {
     if (status === 'ready' || status === 'won') onExit()
@@ -150,6 +159,7 @@ export default function Round({ level, players, onExit, onNext, onGarage }) {
     }
     if (id === 'restart') game.current.reset()
     document.activeElement?.blur()
+    if (TOUCH) enterFullscreen()
     setStatus('playing')
     game.current.play()
   }
@@ -164,9 +174,9 @@ export default function Round({ level, players, onExit, onNext, onGarage }) {
     : MENUS[status]
 
   return (
-    <div className="game">
+    <div className={TOUCH ? 'game game-touch player-1' : 'game'}>
       <div className="game-view" ref={container} />
-      <div className={LAYOUTS[players - 1]} ref={hud} hidden={status !== 'playing'}>
+      <div className={LAYOUTS[players - 1]} ref={hud} hidden={status !== 'playing' || intro !== null}>
         {Array.from({ length: players }, (_, i) => (
           <div key={i} className={`hud-player player-${i + 1}`}>
             <div className="corner">
@@ -176,7 +186,7 @@ export default function Round({ level, players, onExit, onNext, onGarage }) {
                 <Hearts />
               </div>
               <div className="gauge tank" hidden>Moto<progress max="1" value="0" aria-label="Combustible" /></div>
-              <div className="gauge foe" hidden>El Bicho<progress max="1" value="0" aria-label="Vida del Bicho" /></div>
+              <div className="gauge foe" hidden>{boss?.name}<progress max="1" value="0" aria-label={`Vida de ${boss?.name}`} /></div>
             </div>
             <p className="game-hint" />
           </div>
@@ -194,6 +204,10 @@ export default function Round({ level, players, onExit, onNext, onGarage }) {
           </div>
         ) : clock}
       </div>
+      {TOUCH && status === 'playing' && (intro
+        ? <div className="touch-skip" onPointerDown={() => tapTouch('jump')} />
+        : <TouchPad inputRef={touchInput} actions={touchActions()} />)}
+      {status === 'playing' && intro && <BossIntro boss={boss} level={level} players={players} named={intro === 'name'} />}
       {status !== 'playing' && (
         <main className="screen overlay">
           <h1 className="panel-title">{title}</h1>
@@ -212,8 +226,8 @@ export default function Round({ level, players, onExit, onNext, onGarage }) {
                 {status === 'ready' && (
                   <p>
                     {players > 1 && 'Gana quien llegue antes a la bandera amarilla, y tus cuchilladas también alcanzan a los demás. '}
-                    {level.boss
-                      ? 'Salta la onda de cada «¡Siuuu!» y golpea al Bicho mientras posa. '
+                    {boss
+                      ? `Al final espera ${boss.name}. Salta sus ondas y golpea cuando se canse. `
                       : 'Los enanos del hacha caen con dos golpes y los del arco, con uno. '}
                     Las monedas se guardan al llegar a la bandera.
                   </p>

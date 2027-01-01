@@ -1,91 +1,22 @@
 .phone {
   position: fixed;
   inset: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
   overflow: hidden;
   background: var(--sky);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  -webkit-tap-highlight-color: transparent;
 }
-.phone button { border: 0; touch-action: none; }
-
-.phone-move, .phone-look { position: relative; }
-.phone-look { border-left: 2px solid var(--far); }
-
-.stick {
-  position: absolute;
-  left: 50%;
-  top: 58%;
-  width: 9rem;
-  height: 9rem;
-  margin: -4.5rem;
-  border-radius: 50%;
-  background: var(--far);
-  pointer-events: none;
-}
-.knob {
-  position: absolute;
-  inset: 2.4rem;
-  border-radius: 50%;
-  background: var(--player);
-  transform: translate(var(--x, 0), var(--y, 0));
-}
-
-.act {
-  position: absolute;
-  border-radius: 50%;
-  font-family: 'Bungee', sans-serif;
-  font-size: 5.2vmin;
-  color: var(--cream);
-  background: var(--night);
-}
-.act:active { background: var(--player); }
-.act-jump {
-  right: calc(4vmin + env(safe-area-inset-right));
-  bottom: calc(5vmin + env(safe-area-inset-bottom));
-  width: 36vmin;
-  height: 36vmin;
-  color: var(--night);
-  background: var(--mustard);
-}
-.act-attack {
-  right: calc(43vmin + env(safe-area-inset-right));
-  bottom: calc(5vmin + env(safe-area-inset-bottom));
-  width: 27vmin;
-  height: 27vmin;
-}
-.act-trick {
-  right: calc(8vmin + env(safe-area-inset-right));
-  bottom: calc(45vmin + env(safe-area-inset-bottom));
-  width: 24vmin;
-  height: 24vmin;
-}
-
-.act-ride {
-  right: calc(36vmin + env(safe-area-inset-right));
-  bottom: calc(41vmin + env(safe-area-inset-bottom));
-  width: 24vmin;
-  height: 24vmin;
-}
+.phone .touch-look { border-left: 2px solid var(--far); }
+.phone .act-pause { top: calc(3rem + env(safe-area-inset-top)); }
 
 .phone-top {
   position: absolute;
   top: env(safe-area-inset-top);
   left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.5rem 1rem;
+  padding: 0.35rem 1rem;
   background: var(--night);
   transform: translateX(-50%);
   white-space: nowrap;
+  pointer-events: none;
 }
-.act-pause { padding: 0.35rem 1rem; color: var(--cream); background: var(--sky); }
-.act-pause:active { background: var(--player); }
 
 .phone-cover {
   position: absolute;
@@ -99,10 +30,3 @@
   background: var(--sky);
 }
 .phone-cover .player-name { font-size: 2rem; }
-
-/* De pie, los botones se apilan para que quepan en media pantalla. */
-@media (orientation: portrait) {
-  .act-attack { right: 6vmin; bottom: 45vmin; }
-  .act-trick { right: 8vmin; bottom: 76vmin; }
-  .act-ride { right: 8vmin; bottom: 104vmin; }
-}

@@ -113,7 +113,78 @@ const dome = (x, y, z, open = 0.5) =>
 const ring = (x, z, thickness) =>
   new THREE.TorusGeometry(1, thickness, 8, 36).rotateX(Math.PI / 2).scale(x, (x + z) / 2, z)
 
+// Cinta que rodea la frente.
+const headband = (add, name, height = 0.011) => add(name, column([
+  { y: height, rx: 0.0895, rz: 0.108 }, { y: height * 0.8, rx: 0.0925, rz: 0.1115 }, { y: -height * 0.8, rx: 0.0935, rz: 0.1125 }, { y: -height, rx: 0.0905, rz: 0.1095 },
+], { radial: 48, steps: 2, tile: 0.12 }), [0, 0.056, 0.004], [0.1, 0, 0])
+
+// Sombrero de ala ancha vuelta hacia arriba. trim: color de los bordados.
+function addSombrero(add, color, trim) {
+  const turn = [0.06, 0, 0]
+  const at = [0, 0.036, 0.004]
+  const profile = [[0, 0.168], [0.032, 0.165], [0.056, 0.146], [0.07, 0.1], [0.087, 0.035], [0.1, 0.022], [0.16, 0.014], [0.215, 0.024], [0.25, 0.056], [0.256, 0.066], [0.248, 0.068], [0.212, 0.036], [0.16, 0.024], [0.1, 0.012], [0.084, 0]]
+  const stretch = (geometry) => geometry.scale(1, 1, 1.12)
+  add('paint', tint(stretch(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 64)), color), at, turn)
+  for (const [r, y, thick] of [[0.254, 0.067, 0.006], [0.188, 0.026, 0.003], [0.095, 0.03, 0.008]]) {
+    add('paint', tint(stretch(new THREE.TorusGeometry(r, thick, 8, 64).rotateX(Math.PI / 2).translate(0, y, 0)), trim), at, turn)
+  }
+  for (let i = 0; i < 20; i++) {
+    const angle = (i / 20) * Math.PI * 2
+    add('paint', tint(stretch(ellipsoid(0.011, 0.004, 0.011, 10, 6).translate(Math.sin(angle) * 0.222, 0.042, Math.cos(angle) * 0.222)), trim), at, turn)
+  }
+}
+
 const HATS = {
+  sombrero: (add, { camo }) => addSombrero(add, camo[0], camo[1]),
+  straw: (add) => addSombrero(add, 0xe3c27c, 0xf4512c),
+  // Casco redondo con cuernos.
+  horns(add) {
+    const at = [0, 0.034, 0.004]
+    const turn = [0.12, 0, 0]
+    add('hard', dome(0.096, 0.098, 0.116, 0.52), at, turn)
+    add('paint', tint(ring(0.097, 0.117, 0.06), 0xd9a93a), at, turn)
+    add('paint', tint(sweep([[0, 0.02, -0.112], [0, 0.07, -0.098], [0, 0.104, -0.03], [0, 0.1, 0.05], [0, 0.03, 0.114]], 0.008, { wide: 1.6, steps: 24 }), 0xd9a93a), at, turn)
+    add('hard', box(0.022, 0.07, 0.009), [0, 0.022, -0.118], [0.04, 0, 0])
+    for (const side of [-1, 1]) {
+      add('paint', tint(sweep([[side * 0.085, 0.07, 0], [side * 0.135, 0.082, -0.004], [side * 0.17, 0.13, -0.012], [side * 0.166, 0.19, -0.022]], (t) => 0.025 * (1 - t * 0.86), { wide: 1, steps: 20, radial: 14 }), 0xf3e6c8))
+      add('paint', tint(new THREE.TorusGeometry(0.026, 0.006, 8, 22).rotateY(Math.PI / 2), 0xd9a93a), [side * 0.094, 0.072, 0], [0, 0, side * 0.25])
+      for (let i = 0; i < 5; i++) add('paint', tint(ellipsoid(0.006, 0.006, 0.005, 10, 8), 0xf3e6c8), [side * (0.02 + i * 0.019), 0.03 + i * 0.001, -0.115 + i * i * 0.0052])
+    }
+  },
+  // Cinta anudada detrás, con las puntas colgando.
+  headband(add) {
+    headband(add, 'team', 0.013)
+    add('team', ellipsoid(0.016, 0.014, 0.012, 14, 10), [0, 0.045, 0.118])
+    for (const side of [-1, 1]) {
+      add('team', sweep([[0, 0.045, 0.12], [side * 0.02, 0.02, 0.145], [side * 0.028, -0.05, 0.15], [side * 0.045, -0.12, 0.165]], (t) => 0.005 + t * 0.002, { wide: 3, steps: 16, radial: 8 }))
+    }
+  },
+  // Penacho: dos abanicos de plumas sobre una diadema.
+  plumes(add, { camo }) {
+    for (const [count, length, back] of [[17, 0.3, 0.05], [13, 0.2, 0.03]]) {
+      for (let i = 0; i < count; i++) {
+        const angle = ((i / (count - 1)) * 2 - 1) * 1.45
+        const long = length * (1 - Math.abs(angle) * 0.13)
+        const [sx, sy] = [Math.sin(angle), Math.cos(angle)]
+        const color = length > 0.25 ? [0x1fa38f, 0x2f8f4f][i % 2] : [camo[1], 0xd3343f][i % 2]
+        const feather = (from, to, size) => sweep(
+          [from, (from + to) / 2, to].map((r, n) => [sx * r, 0.05 + sy * r, back - 0.01 + n * 0.012]), (t) => size * Math.sin(Math.PI * (0.12 + t * 0.84)) ** 0.7, { wide: 0.32, steps: 12, radial: 8 },
+        )
+        add('paint', tint(feather(0.07, long, 0.02), color))
+        add('paint', tint(feather(long * 0.8, long * 1.03, 0.013), length > 0.25 ? 0xe7b43a : 0xfff1d0))
+      }
+    }
+    headband(add, 'hard', 0.016)
+    add('paint', tint(ellipsoid(0.024, 0.024, 0.008, 24, 14), 0x1fa38f), [0, 0.066, -0.113], [0.1, 0, 0])
+    add('paint', tint(new THREE.TorusGeometry(0.024, 0.004, 8, 28), 0xe7b43a), [0, 0.066, -0.116], [0.1, 0, 0])
+  },
+  // Orejas de gato sobre la diadema de los cascos.
+  ears(add, { camo }) {
+    for (const side of [-1, 1]) {
+      add('hard', new THREE.ConeGeometry(0.03, 0.055, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.45), [side * 0.052, 0.138, 0.01], [0, 0, side * -0.3])
+      add('paint', tint(new THREE.ConeGeometry(0.019, 0.036, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.45), camo[1]), [side * 0.052, 0.134, 0.001], [0, 0, side * -0.3])
+    }
+  },
   helmet(add, { camoHelmet }) {
     const turn = [0.3, 0, 0]
     const at = [0, 0.03, 0.006]
@@ -176,6 +247,9 @@ const HATS = {
 const lock = (points, size) => strands(
   sweep(points, (t) => size * Math.min(0.45 + t * 3, 1) * (1 - t ** 2.5 * 0.85), { wide: 1.3, steps: 14, radial: 7 }),
 )
+
+// Con esto en la cabeza se sigue viendo el pelo.
+const OPEN = [null, 'ears', 'headband', 'plumes']
 
 const HAIR = {
   short() {},
@@ -299,13 +373,25 @@ function addFeatures(add, body) {
   }
 }
 
+// Máscara de luchador: deja libres los ojos y la boca, con un ribete alrededor.
+function addMask(add, head, [main, , trim]) {
+  const hole = (x, y, z) => (z > 0 ? 0.03 : Math.min(
+    Math.hypot((Math.abs(x) - EYE.x) / 1.3, (y - EYE.y) / 0.9) - 0.0145, Math.hypot(x / 1.7, y + 0.049) - 0.0135,
+  ))
+  add('paint', tint(shell(head, 0.0045, hole), main))
+  add('paint', tint(shell(head, 0.008, (x, y, z) => 0.0055 - Math.abs(hole(x, y, z) - 0.004)), trim))
+  for (const side of [-1, 1]) {
+    add('paint', tint(sweep([[side * 0.006, 0.05, -0.099], [side * 0.03, 0.078, -0.082], [side * 0.05, 0.1, -0.03], [side * 0.045, 0.105, 0.02]], (t) => 0.006 * (1 - t * 0.7), { wide: 1.8, steps: 16 }), trim))
+  }
+}
+
 /** Cabeza completa: cara, pelo, gorro y equipo. */
 export function addHead(add, body, shape) {
   // Con foto, los ojos, las cejas y la boca ya están en ella: basta un relieve suave.
   const face = body.photo ? { ...shape, socket: 0.25, brow: 0.5, nose: 0.85 } : shape
   const head = headGeometry(face)
   const long = ['ponytail', 'braid'].includes(body.hairStyle)
-  const covered = body.face === 'balaclava'
+  const covered = body.face === 'balaclava' || body.face === 'mask'
   if (body.photo) add('face', photoHead(face))
   else {
     add('skin', head.clone())
@@ -317,11 +403,11 @@ export function addHead(add, body, shape) {
   }
 
   if (!covered) {
-    const tight = body.head === 'cap' || body.head === 'boonie' || body.head === 'beanie'
+    const tight = ['cap', 'boonie', 'beanie', 'sombrero', 'straw', 'horns'].includes(body.head)
     const volume = tight ? 0.004 : body.build === 'female' || body.photo ? 0.013 : 0.009
     add('hair', shell(head, volume, (x, y, z) => y - hairline(z)))
     // Bajo un casco o un gorro solo asoma el pelo largo.
-    if (!body.head || !['quiff', 'curtains'].includes(body.hairStyle)) HAIR[body.hairStyle](add, Boolean(body.head))
+    if (OPEN.includes(body.head) || !['quiff', 'curtains'].includes(body.hairStyle)) HAIR[body.hairStyle](add, !OPEN.includes(body.head))
     if (long) {
       for (const side of [-1, 1]) {
         add('hair', sweep([[side * 0.05, 0.072, -0.072], [side * 0.072, 0.035, -0.058], [side * 0.077, -0.02, -0.04], [side * 0.07, -0.05, -0.035]], (t) => 0.0065 * (1 - t * 0.8), { wide: 0.8, steps: 14, radial: 8 }))
@@ -333,13 +419,14 @@ export function addHead(add, body, shape) {
       -0.024 - ramp(Math.abs(x), 0.02, 0.05) * 0.006 - y, 0.012 - z, Math.max(Math.abs(x) - 0.022, Math.abs(y + 0.049) - 0.008),
     )))
   }
-  if (covered) add('knit', shell(head, 0.006, (x, y, z) => Math.max(Math.abs(y - 0.018) - 0.023, z + 0.035)))
+  if (body.face === 'mask') addMask(add, head, body.camo)
+  if (body.face === 'balaclava') add('knit', shell(head, 0.006, (x, y, z) => Math.max(Math.abs(y - 0.018) - 0.023, z + 0.035)))
   if (body.face === 'paint') for (const side of [-1, 1]) add('paint', tint(warPaint(face, side), 0x1b1715))
   if (body.face === 'glasses') addGlasses(add)
   if (body.goggles) {
     if (covered) addGoggles(add, [0, 0.018, -0.102], [0, 0, 0], { x: 0.085, z: 0.1, at: [0, 0.018, 0] })
     else addGoggles(add, [0, 0.096, -0.118], [0.55, 0, 0], { x: 0.108, z: 0.126, at: [0, 0.06, 0.008] })
   }
-  if (body.head) HATS[body.head](add, { camoHelmet: !covered })
-  if (body.headset) addHeadset(add, body.head !== 'helmet' && body.head !== 'cap')
+  if (body.head) HATS[body.head](add, { camoHelmet: !covered, camo: body.camo })
+  if (body.headset) addHeadset(add, OPEN.includes(body.head))
 }

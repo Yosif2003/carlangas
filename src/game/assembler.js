@@ -76,6 +76,7 @@ export function fuse(root, reach) {
   return root
 }
 
+const GRAIN = 0.02 // metros
 const shade = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
 
 /**
@@ -90,8 +91,16 @@ export function shadeWhole(root) {
     for (const name of ['position', 'skinIndex', 'skinWeight']) shape.setAttribute(name, geometry.getAttribute(name))
     return shape
   })
-  // Sin texturas ni brillos sobran las costuras, y quedan muchos menos vértices.
-  const mesh = new THREE.SkinnedMesh(mergeVertices(mergeGeometries(list), 1e-4), shade)
+  // En una sombra no se ven detalles menores que un punto de su mapa: los vértices más
+  // juntos que eso se unen y los triángulos que se quedan sin superficie sobran.
+  const whole = mergeVertices(mergeGeometries(list), GRAIN)
+  const kept = []
+  for (let i = 0; i < whole.index.count; i += 3) {
+    const corners = [0, 1, 2].map((n) => whole.index.getX(i + n))
+    if (new Set(corners).size === 3) kept.push(...corners)
+  }
+  whole.setIndex(kept)
+  const mesh = new THREE.SkinnedMesh(whole, shade)
   for (const caster of casters) caster.castShadow = false
   mesh.castShadow = true
   mesh.visible = false

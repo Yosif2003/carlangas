@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import FaceEditor from '../components/FaceEditor'
 import Menu from '../components/Menu'
 import { createShowroom } from '../game/showroom'
 import { useEscape } from '../hooks/useEscape'
 import { BODY_SKINS, getBodySkin, getFace, setBodySkin, setFace } from '../services/bodySkin'
-import { FACES, withFace } from '../services/faces'
+import { getFaces, withFace } from '../services/faces'
 import { ownerOf } from '../services/gamepad'
 import { getHandSkin } from '../services/handSkin'
 import { playBack, playMove, playSelect } from '../services/sound'
@@ -14,33 +15,41 @@ const ITEMS = [{ id: 'next', label: 'Continuar' }, { id: 'back', label: 'Volver'
 const KEYS = { KeyA: [0, -1], KeyD: [0, 1], ArrowLeft: [1, -1], ArrowRight: [1, 1] }
 const CLASSES = ['cast', 'cast cast-duo', 'cast cast-trio', 'cast cast-quad']
 
-const faceOf = (id) => FACES.find((face) => face.id === id)
+const faceOf = (id) => getFaces().find((face) => face.id === id)
 // Caras que ya han cogido los jugadores anteriores.
 const takenBefore = (player) => Array.from({ length: player }, (_, i) => getFace(i)?.id)
 /** La que se señala al preguntar: la última vez que jugó o, si no, la primera libre. */
 const suggested = (player) => {
-  const free = FACES.filter(({ id }) => !takenBefore(player).includes(id))
+  const free = getFaces().filter(({ id }) => !takenBefore(player).includes(id))
   return free.find((face) => face === getFace(player)) ?? free[0]
 }
 
-// Cada jugador elige su personaje y, si hay fotos, dice quién es para llevar su cara.
+// Cada jugador elige su personaje y dice quién es para llevar su cara, que puede salir de una
+// foto suya.
 export default function Characters({ players, onNext, onBack }) {
   const container = useRef(null)
   const showroom = useRef(null)
   const [bodies, setBodies] = useState(() => Array.from({ length: players }, (_, player) => getBodySkin(player)))
   const [who, setWho] = useState(null) // jugador al que se le pregunta quién es
+  const [editing, setEditing] = useState(false) // si está preparando una foto
   const current = useRef(bodies)
 
   const show = (player, face) =>
     showroom.current?.show(player, withFace(current.current[player], face), getHandSkin(player))
 
   const ask = (player) => {
+    setEditing(false)
     if (player !== null) show(player, suggested(player))
     showroom.current?.focus(player)
     setWho(player)
   }
 
   const goBack = () => {
+    if (editing) {
+      playBack()
+      ask(who)
+      return
+    }
     if (who === null) {
       onBack()
       return
@@ -97,12 +106,12 @@ export default function Characters({ players, onNext, onBack }) {
   const select = (id) => {
     if (id === 'back') goBack()
     else if (who === null) {
-      if (!FACES.length) {
-        onNext()
-        return
-      }
       playSelect()
       ask(0)
+    } else if (id === 'photo') {
+      playSelect()
+      show(who, null)
+      setEditing(true)
     } else {
       setFace(who, id)
       if (who === players - 1) {
@@ -116,15 +125,16 @@ export default function Characters({ players, onNext, onBack }) {
 
   const taken = takenBefore(who ?? 0)
   const people = [
-    ...FACES.map(({ id, label }) => ({ id, label, disabled: taken.includes(id) })),
-    { id: 'none', label: 'Otra persona' },
+    ...getFaces().map(({ id, label }) => ({ id, label, disabled: taken.includes(id) })),
+    { id: 'photo', label: '+ Tu foto' },
+    { id: 'none', label: 'Sin foto' },
     { id: 'back', label: 'Volver' },
   ]
   const asking = who !== null
-  const title = asking ? `${players > 1 ? `J${who + 1}, ` : ''}¿quién eres?` : players > 1 ? 'Personajes' : 'Personaje'
+  const title = asking ? `${players > 1 ? `J${who + 1}, ` : ''}${editing ? 'tu cara' : '¿quién eres?'}` : players > 1 ? 'Personajes' : 'Personaje'
 
   return (
-    <main className="screen characters">
+    <main className={['screen characters', editing ? 'characters-editing' : players === 1 && 'characters-solo'].filter(Boolean).join(' ')}>
       <h1 className="panel-title">{title}</h1>
       <div className={CLASSES[players - 1]}>
         <div className="cast-view" ref={container} />
@@ -146,14 +156,26 @@ export default function Characters({ players, onNext, onBack }) {
             : <>J1 cambia con <kbd>A</kbd> <kbd>D</kbd> y J2 con <kbd>←</kbd> <kbd>→</kbd>{players > 2 && `. ${players === 3 ? 'J3' : 'J3 y J4'}, con su móvil, su mando o el ratón`}</>}
         </p>
       )}
-      <Menu
-        key={who ?? 'skins'}
-        items={asking ? people : ITEMS}
-        label={title}
-        initialItem={asking ? suggested(who)?.id ?? 'none' : undefined}
-        onHighlight={asking ? (id) => id !== 'back' && show(who, faceOf(id)) : undefined}
-        onSelect={select}
-      />
+      {editing ? (
+        <FaceEditor
+          onPreview={(face) => show(who, face)}
+          onSave={({ id }) => {
+            playSelect()
+            setFace(who, id)
+            ask(who)
+          }}
+          onCancel={goBack}
+        />
+      ) : (
+        <Menu
+          key={who ?? 'skins'}
+          items={asking ? people : ITEMS}
+          label={title}
+          initialItem={asking ? suggested(who)?.id ?? 'none' : undefined}
+          onHighlight={asking ? (id) => id !== 'back' && show(who, faceOf(id)) : undefined}
+          onSelect={select}
+        />
+      )}
     </main>
   )
 }

@@ -1,6 +1,7 @@
 import { inputsOf, readPad, vibrate } from '../services/gamepad.js'
 import { createPhoneReader } from '../services/phoneInput.js'
 import { getPhoneInput, getPhones, phoneSlots, subscribePhones, vibratePhone } from '../services/phones.js'
+import { getTouchInput, TOUCH } from '../services/touch.js'
 
 const MOUSE_SPEED = 0.0024
 const KEY_TURN = 2.6 // radianes por segundo
@@ -28,7 +29,7 @@ const PAD_ACTIONS = {
   jump: ['cross'], attack: ['square', 'r2', 'r1'], trick: ['triangle', 'l1'], ride: ['circle', 'l2'], pause: ['options'],
 }
 
-/** Junta teclado, ratón, mandos y móviles en una sola entrada por jugador. */
+/** Junta teclado, ratón, mandos, móviles y la propia pantalla táctil en una sola entrada por jugador. */
 export function createControls({ canvas, players, isPlaying, onPause, signal }) {
   const layouts = players === 1 ? [SOLO] : [FIRST, SECOND, KEYLESS, KEYLESS].slice(0, players)
   const held = new Set()
@@ -37,6 +38,7 @@ export function createControls({ canvas, players, isPlaying, onPause, signal }) 
   const turning = layouts.map(() => 0)
   const padBefore = new Map()
   const phones = Array.from({ length: 4 }, createPhoneReader)
+  const screen = createPhoneReader()
   const on = (target, name, handler) => target.addEventListener(name, handler, { signal })
   const locked = () => document.pointerLockElement === canvas
 
@@ -54,6 +56,7 @@ export function createControls({ canvas, players, isPlaying, onPause, signal }) 
     // Lo que ya estuviera pulsado en el mando no cuenta como una pulsación nueva.
     snapshotPads()
     phones.forEach((phone, slot) => phone.skip(getPhoneInput(slot)))
+    screen.skip(getTouchInput())
   }
 
   on(window, 'keydown', (event) => {
@@ -71,6 +74,7 @@ export function createControls({ canvas, players, isPlaying, onPause, signal }) 
   })
   on(window, 'keyup', (event) => held.delete(event.code))
   on(window, 'blur', onPause)
+  on(document, 'visibilitychange', () => document.hidden && onPause())
   on(window, 'gamepaddisconnected', onPause)
   let connected = getPhones().connected
   signal.addEventListener('abort', subscribePhones(() => {
@@ -129,8 +133,9 @@ export function createControls({ canvas, players, isPlaying, onPause, signal }) 
         padBefore.set(pad.index, now)
       }
 
-      for (const slot of phoneSlots(player, players)) {
-        const phone = phones[slot].read(getPhoneInput(slot))
+      const touches = phoneSlots(player, players).map((slot) => phones[slot].read(getPhoneInput(slot)))
+      if (players === 1) touches.push(screen.read(getTouchInput()))
+      for (const phone of touches) {
         if (!phone) continue
         input.side += phone.x
         input.ahead -= phone.y
@@ -150,6 +155,7 @@ export function createControls({ canvas, players, isPlaying, onPause, signal }) 
     vibrate(player, strength, duration) {
       for (const pad of inputsOf(player, players)) vibrate(pad, strength, duration)
       for (const slot of phoneSlots(player, players)) vibratePhone(slot, duration)
+      if (TOUCH && players === 1) navigator.vibrate?.(duration)
     },
   }
 }

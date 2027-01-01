@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { usePhones } from '../hooks/usePhones'
-import { connectPhones, phoneLink } from '../services/phones'
+import { connectPhones, ONLINE, phoneLink } from '../services/phones'
 import QrCode from './QrCode'
 
 const COMMAND = 'npm run lan'
@@ -26,7 +26,11 @@ export default function PhonePairing() {
   const address = addresses.includes(chosen) ? chosen : addresses[0]
   return (
     <>
-      <p>Conecta los móviles a la misma Wi-Fi que este equipo y escanea el QR de cada jugador con la cámara.</p>
+      <p>
+        {ONLINE
+          ? 'Escanea el QR de cada jugador con la cámara de su móvil. Con una conexión lenta, los botones pueden responder algo más tarde.'
+          : 'Conecta los móviles a la misma Wi-Fi que este equipo y escanea el QR de cada jugador con la cámara.'}
+      </p>
       <div className="phones">
         {connected.map((online, player) => {
           const link = phoneLink(phones, address, player)
@@ -51,7 +55,7 @@ export default function PhonePairing() {
           </select>
         </label>
       )}
-      <p>Si Windows pregunta, permite a Node.js el acceso a redes privadas.</p>
+      {!ONLINE && <p>Si Windows pregunta, permite a Node.js el acceso a redes privadas.</p>}
     </>
   )
 }

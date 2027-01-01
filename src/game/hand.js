@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { loft } from './geometry.js'
-import { camoName, texture } from './textures.js'
+import { texture, uniformName } from './textures.js'
 
 const NAIL = new THREE.Color(0xe8b3a0)
 const RELIEF = { finger: 1.2, skin: 0.8, leather: 1.6, bandage: 2, cloth: 1.6, camo: 1.4, cordura: 2 }
@@ -29,7 +29,7 @@ export function createHandMaterials(skin, body) {
 /** Materiales de la manga del uniforme, para verla en primera persona. */
 export function createSleeveMaterials(body, team) {
   return {
-    sleeve: surface(camoName(body.camo), 0xffffff, [1, 1.3], 0.95),
+    sleeve: surface(uniformName(body), 0xffffff, [1, 1.3], 0.95),
     cuff: surface('cordura', body.gear, [2, 0.6], 0.9),
     band: surface('cloth', team, [2, 0.4], 0.85),
   }

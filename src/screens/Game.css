@@ -120,3 +120,34 @@ progress::-moz-progress-bar { background: var(--player); }
 .result { font-family: 'Bungee', sans-serif; font-size: 2.5rem; line-height: 1.2; color: var(--mustard); }
 .result span { display: block; font: 500 1.375rem/1.4 'Barlow Condensed', sans-serif; color: var(--cream); }
 .devices { color: var(--mustard); }
+
+/* Jugar en el propio móvil: botones traslúcidos sobre la imagen, y los avisos arriba. */
+.game-touch { overflow: hidden; overscroll-behavior: none; }
+.game-touch .overlay { height: 100%; min-height: 0; overflow: auto; justify-content: safe center; }
+.game-touch .act, .game-touch .act-pause, .game-touch .stick { opacity: 0.72; }
+.game-touch .act:active { opacity: 1; }
+.game-touch .stick { top: 64%; width: 7.5rem; height: 7.5rem; margin: -3.75rem; }
+.game-touch .knob { inset: 2rem; }
+.game-touch .act { font-size: clamp(0.8rem, 4.4vmin, 1.4rem); }
+.game-touch .act-jump { width: 30vmin; height: 30vmin; }
+.game-touch .act-attack { right: calc(37vmin + env(safe-area-inset-right)); width: 23vmin; height: 23vmin; }
+.game-touch .act-trick { right: calc(6vmin + env(safe-area-inset-right)); bottom: calc(38vmin + env(safe-area-inset-bottom)); width: 18vmin; height: 18vmin; }
+.game-touch .act-ride { right: calc(29vmin + env(safe-area-inset-right)); bottom: calc(32vmin + env(safe-area-inset-bottom)); width: 18vmin; height: 18vmin; }
+.game-touch .hud { inset: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); font-size: 1rem; }
+.game-touch .clock, .game-touch .corner { top: 0.5rem; }
+.game-touch .clock { left: 0.5rem; min-width: 6.5rem; }
+.game-touch .corner { right: 0.5rem; width: 11rem; }
+.game-touch .hearts svg { width: 1.1rem; }
+.game-touch .gauge { font-size: 0.95rem; white-space: nowrap; }
+.game-touch .gauge progress { min-width: 3rem; }
+.game-touch .game-hint { top: 3.6rem; bottom: auto; max-width: calc(100% - 24rem); font-size: 1rem; line-height: 1.2; }
+.touch-skip { position: absolute; inset: 0; touch-action: none; }
+.upright { color: var(--mustard); }
+@media (orientation: landscape) { .upright { display: none; } }
+@media (orientation: portrait) {
+  .game-touch .act-pause { top: 4.3rem; left: 0.5rem; transform: none; }
+  .game-touch .game-hint { top: 7.5rem; max-width: calc(100% - 1rem); }
+  .game-touch .act-attack { right: 6vmin; bottom: 40vmin; }
+  .game-touch .act-trick { right: 8vmin; bottom: 67vmin; }
+  .game-touch .act-ride { right: 8vmin; bottom: 89vmin; }
+}

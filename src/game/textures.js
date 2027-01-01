@@ -66,6 +66,15 @@ const gray = (shade, height) => [shade, shade, shade, height]
 const wrap = (t) => t - Math.floor(t)
 
 // (u, v) de 0 a 1 → [rojo, verde, azul, relieve]
+// Hilos y arrugas de la tela del uniforme, sobre el color que toque.
+function fabric(u, v, tone) {
+  const thread = noise(u, v, 128, 16, 142) * 0.5 + noise(u, v, 16, 128, 143) * 0.5
+  const ripstop = Math.max(line(wrap(u * 32), 0.5, 0.2), line(wrap(v * 32), 0.5, 0.2))
+  const wrinkle = layers(u, v, 5, 9, 4, 144)
+  const shade = 0.8 + thread * 0.14 + ripstop * 0.05 + wrinkle * 0.2
+  return [...tone.map((value) => value * shade), thread * 0.2 + ripstop * 0.14 + wrinkle * 0.66]
+}
+
 const PAINT = {
   skin(u, v) {
     const spots = layers(u, v, 5, 5, 3, 1)
@@ -158,11 +167,49 @@ const PAINT = {
     if (spot(124, 4) > 0.52) tone = colors[1]
     if (spot(131, 5) > 0.57) tone = colors[2]
     if (spot(138, 6) > 0.61) tone = colors[3]
-    const thread = noise(u, v, 128, 16, 142) * 0.5 + noise(u, v, 16, 128, 143) * 0.5
-    const ripstop = Math.max(line(wrap(u * 32), 0.5, 0.2), line(wrap(v * 32), 0.5, 0.2))
-    const wrinkle = layers(u, v, 5, 9, 4, 144)
-    const shade = 0.8 + thread * 0.14 + ripstop * 0.05 + wrinkle * 0.2
-    return [...tone.map((value) => value * shade), thread * 0.2 + ripstop * 0.14 + wrinkle * 0.66]
+    return fabric(u, v, tone)
+  },
+  plain: (u, v, [color]) => fabric(u, v, color),
+  // Rayas verticales anchas, de camiseta.
+  stripes: (u, v, colors) => fabric(u, v, colors[Math.floor(u * 8) % 2]),
+  // Rayas de tigre o de cebra.
+  tiger(u, v, colors) {
+    const bend = (layers(u, v, 5, 5, 3, 190) - 0.5) * 2.4
+    const stripe = Math.sin((v * 7 + bend) * Math.PI * 2) + (layers(u, v, 9, 4, 2, 191) - 0.5) * 1.3
+    return fabric(u, v, colors[stripe > 0.42 ? 1 : 0])
+  },
+  // Cuadrícula de luces.
+  grid(u, v, colors) {
+    const [x, y] = [wrap(u * 6), wrap(v * 6)]
+    const lit = Math.max(line(x, 0.5, 0.07), line(y, 0.5, 0.07))
+    const glow = Math.max(line(x, 0.5, 0.3), line(y, 0.5, 0.3)) * 0.3
+    const color = colors[(Math.floor(u * 6) + Math.floor(v * 6)) % 3 === 0 ? 2 : 1]
+    return fabric(u, v, colors[0].map((value, i) => value + (color[i] - value) * Math.min(lit + glow, 1)))
+  },
+  // Flores grandes, de camisa de playa.
+  flowers(u, v, colors) {
+    const row = Math.floor(v * 5)
+    const [x, y] = [wrap(u * 5 + (row % 2) * 0.5) - 0.5, wrap(v * 5) - 0.5]
+    const kind = Math.floor(cell(Math.floor(wrap(u + (row % 2) * 0.1) * 5), row, 195) * 3)
+    const far = Math.hypot(x, y)
+    const petal = 0.27 + 0.13 * Math.cos(Math.atan2(y, x) * 5 + kind * 2)
+    if (far < 0.08) return fabric(u, v, colors[3])
+    return fabric(u, v, far < petal ? colors[1 + (kind % 2)] : colors[0])
+  },
+  // Grecas: escalones y líneas entre bandas lisas.
+  steps(u, v, colors) {
+    const band = wrap(v * 4)
+    if (band > 0.5) return fabric(u, v, line(band, 0.75, 0.1) > 0.5 ? colors[1] : colors[0])
+    const step = Math.abs(Math.floor(wrap(u * 8) * 8) - 3.5) / 8
+    return fabric(u, v, band < step + 0.06 ? colors[1] : band > 0.44 ? colors[2] : colors[3])
+  },
+  // Traje oscuro con botonaduras y bordados claros.
+  charro(u, v, colors) {
+    const x = wrap(u * 4) - 0.5
+    const vine = Math.abs(x - Math.sin(v * Math.PI * 12) * 0.13)
+    const leaf = Math.hypot(Math.abs(x) - 0.17, wrap(v * 12) - 0.5) < 0.07
+    const button = Math.hypot(x * 2, wrap(v * 12) - 0.5) < 0.16
+    return fabric(u, v, vine < 0.028 || leaf || button ? colors[1] : colors[0])
   },
   // Nailon grueso de mochilas y bolsillos.
   cordura(u, v) {
@@ -209,8 +256,8 @@ const PAINT = {
   },
 }
 
-/** Nombre de la textura de camuflaje con esos cuatro colores. */
-export const camoName = (colors) => `camo:${colors.join()}`
+/** Nombre de la textura del uniforme de un personaje: su estampado y sus cuatro colores. */
+export const uniformName = ({ pattern = 'camo', camo }) => `${pattern}:${camo.join()}`
 
 const cache = new Map()
 

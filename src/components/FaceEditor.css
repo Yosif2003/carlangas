@@ -1,0 +1,61 @@
+/* Poner una cara con tu propia foto. */
+.face-editor { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; padding: 1rem; background: var(--night); }
+.face-photo, .face-whole { touch-action: none; user-select: none; -webkit-user-select: none; background: var(--sky); }
+.face-photo { flex: 1.6 1 13rem; width: 100%; max-height: calc(100svh - 11rem); aspect-ratio: 1; }
+.face-whole { max-width: 100%; max-height: calc(100svh - 14rem); cursor: crosshair; }
+.face-camera { position: relative; flex: 1.6 1 13rem; aspect-ratio: 4 / 3; max-height: calc(100svh - 11rem); overflow: hidden; background: var(--sky); }
+.face-camera video { display: block; width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); }
+.face-oval { position: absolute; top: 12%; bottom: 12%; left: 50%; aspect-ratio: 0.74; translate: -50% 0; border: 3px dashed var(--mustard); border-radius: 50%; pointer-events: none; }
+.face-side { flex: 1 1 11rem; display: grid; gap: 0.75rem; align-content: start; }
+.face-side p { font-size: 1.15rem; line-height: 1.3; }
+.face-side strong { font-weight: inherit; color: var(--mustard); }
+.face-alert { color: var(--mustard); }
+
+.mark { cursor: grab; outline: none; }
+.mark-reach { fill: transparent; }
+.mark-dot { fill: var(--mustard); stroke: var(--night); stroke-width: 0.6; }
+.mark-edge .mark-dot { fill: #59d8ff; }
+.mark:focus-visible .mark-dot, .mark:hover .mark-dot { fill: var(--cream); stroke: var(--sun); stroke-width: 1; }
+.mark text { font: 400 3.6px 'Bungee', sans-serif; text-anchor: middle; fill: var(--cream); stroke: var(--night); stroke-width: 1; paint-order: stroke; pointer-events: none; }
+
+.face-field { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); align-items: center; gap: 0.5rem; }
+.face-field input, .face-field select { width: 100%; height: 2.2rem; padding: 0 0.5rem; border: 0; font: inherit; color: var(--cream); background: var(--sky); }
+.face-field input[type='color'] { padding: 0.2rem; cursor: pointer; }
+.face-field :focus-visible { outline: 3px solid var(--mustard); }
+.face-colors { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.face-colors .face-field { grid-template-columns: auto minmax(0, 1fr); }
+
+.face-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.face-buttons .menu-item { background: var(--sky); }
+.face-buttons .menu-item:hover, .face-buttons .menu-item:focus-visible, .face-file:focus-within { color: var(--night); background: var(--mustard); transform: none; }
+.face-file { position: relative; overflow: hidden; }
+.face-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+.face-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.4rem; }
+.face-list li { display: flex; align-items: center; gap: 0.5rem; }
+.face-list img { width: 2.6rem; height: 2.6rem; object-fit: cover; }
+.face-list span { flex: 1; }
+.face-list .tab { font-size: 1.1rem; }
+
+.characters-editing { display: grid; grid-template: auto 1fr / minmax(0, 2fr) minmax(0, 1fr); align-content: center; align-items: start; }
+.characters-editing .panel-title { grid-column: 1 / -1; }
+.characters-editing .cast { width: 100%; grid-column: 2; grid-row: 2; }
+.characters-editing .face-editor { grid-column: 1; grid-row: 2; }
+
+/* De pie, todo en una columna: arriba cómo queda y debajo la foto. */
+@media (max-width: 40rem) {
+  .characters-editing { display: flex; }
+  .characters-editing .cast-view { height: 25svh; }
+  .characters-editing .cast-player { display: none; }
+  .characters-editing .face-editor { width: 100%; }
+  .face-photo, .face-whole { max-height: 44svh; }
+}
+@media (max-height: 31rem) and (min-width: 36rem) {
+  .characters-editing { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); }
+  .characters-editing .cast-player { display: none; }
+  .characters-editing .face-editor { padding: 0.6rem; gap: 0.6rem; }
+  .characters-editing .face-photo, .characters-editing .face-whole { max-height: calc(100svh - 5rem); }
+  .face-camera { max-height: calc(100svh - 5rem); }
+  .characters-editing .cast-view { height: calc(100svh - 4rem); }
+  .face-side { gap: 0.45rem; }
+}

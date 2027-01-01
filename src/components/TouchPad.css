@@ -1,0 +1,89 @@
+/* Controles táctiles: los del móvil que hace de mando y los de jugar en su propia pantalla. */
+.touch-pad {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-pad button { border: 0; touch-action: none; }
+
+.touch-move, .touch-look { position: relative; touch-action: none; }
+
+.stick {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 9rem;
+  height: 9rem;
+  margin: -4.5rem;
+  border-radius: 50%;
+  background: var(--far);
+  pointer-events: none;
+}
+.knob {
+  position: absolute;
+  inset: 2.4rem;
+  border-radius: 50%;
+  background: var(--player);
+  transform: translate(var(--x, 0), var(--y, 0));
+}
+
+.act {
+  position: absolute;
+  border-radius: 50%;
+  font-family: 'Bungee', sans-serif;
+  font-size: 5.2vmin;
+  color: var(--cream);
+  background: var(--night);
+}
+.act:active { background: var(--player); }
+.act-jump {
+  right: calc(4vmin + env(safe-area-inset-right));
+  bottom: calc(5vmin + env(safe-area-inset-bottom));
+  width: 36vmin;
+  height: 36vmin;
+  color: var(--night);
+  background: var(--mustard);
+}
+.act-attack {
+  right: calc(43vmin + env(safe-area-inset-right));
+  bottom: calc(5vmin + env(safe-area-inset-bottom));
+  width: 27vmin;
+  height: 27vmin;
+}
+.act-trick {
+  right: calc(8vmin + env(safe-area-inset-right));
+  bottom: calc(45vmin + env(safe-area-inset-bottom));
+  width: 24vmin;
+  height: 24vmin;
+}
+
+.act-ride {
+  right: calc(36vmin + env(safe-area-inset-right));
+  bottom: calc(41vmin + env(safe-area-inset-bottom));
+  width: 24vmin;
+  height: 24vmin;
+}
+
+.act-pause {
+  position: absolute;
+  top: calc(0.5rem + env(safe-area-inset-top));
+  left: 50%;
+  padding: 0.35rem 1rem;
+  color: var(--cream);
+  background: var(--night);
+  transform: translateX(-50%);
+}
+.act-pause:active { background: var(--player); }
+
+/* De pie, los botones se apilan para que quepan en media pantalla. */
+@media (orientation: portrait) {
+  .act-attack { right: 6vmin; bottom: 45vmin; }
+  .act-trick { right: 8vmin; bottom: 76vmin; }
+  .act-ride { right: 8vmin; bottom: 104vmin; }
+}

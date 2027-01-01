@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { usePhones } from '../hooks/usePhones'
-import { connectPhones, phoneLink } from '../services/phones'
+import { connectPhones, ONLINE, phoneLink } from '../services/phones'
 import QrCode from './QrCode'
 
 // QR para que un jugador sin teclas empareje su móvil sin salir de la partida.
@@ -16,7 +16,7 @@ export default function QuickPairing({ player }) {
   return (
     <>
       <QrCode text={phoneLink(phones, address, player)} label={`QR para el móvil del jugador ${player + 1}`} />
-      <p>Escanéalo desde la misma Wi‑Fi.</p>
+      <p>{ONLINE ? 'Escanéalo con la cámara.' : 'Escanéalo desde la misma Wi‑Fi.'}</p>
     </>
   )
 }

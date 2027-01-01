@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { tint } from './assembler.js'
-import { box, column, ellipsoid, loft, panel, sweep } from './geometry.js'
+import { box, column, ellipsoid, loft, panel, sheet, sweep } from './geometry.js'
 
 // Medidas de cada complexión, en metros. front y back: dónde apoyan las placas del chaleco.
 export const BUILDS = {
@@ -104,7 +104,7 @@ export function addVest(add, body, size) {
   const { front, back, plate, strap } = size
   const pull = (x, y, z) => add('hard', box(0.014, 0.022, 0.005, { round: 0.002 }), [x, y, z])
 
-  if (body.vest.kind === 'plate') {
+  if (body.vest?.kind === 'plate') {
     add('vest', panel(plate, 0.315, 0.042, { bend: 1.5, tile: 0.23 }), [0, 1.262, front - 0.014])
     add('vest', panel(plate, 0.335, 0.042, { bend: 1.5, tile: 0.23 }), [0, 1.27, back + 0.014], [0, Math.PI, 0])
     add('vest', band(size, 1.235, 1.095, 0.014, { tile: 0.23 }))
@@ -127,7 +127,7 @@ export function addVest(add, body, size) {
     add('team', box(0.052, 0.032, 0.006, { round: 0.002 }), [-0.046, 1.346, front - 0.056])
     add('hard', box(0.036, 0.05, 0.022), [plate * 0.35, 1.342, front - 0.034], [0, -0.2, 0])
     add('lens', new THREE.CylinderGeometry(0.0115, 0.0115, 0.008, 18).rotateX(Math.PI / 2), [plate * 0.35, 1.352, front - 0.048], [0, -0.2, 0])
-  } else {
+  } else if (body.vest) {
     add('vest', panel(plate * 1.1, 0.15, 0.032, { bend: 1.7, tile: 0.23 }), [0, 1.185, front - 0.006])
     add('vest', band(size, 1.215, 1.165, 0.01, { tile: 0.2 }))
     for (const side of [-1, 1]) {
@@ -146,7 +146,32 @@ export function addVest(add, body, size) {
     add('rubber', new THREE.CylinderGeometry(0.008, 0.008, 0.075, 14), [strap, 1.3, front - 0.018])
   }
 
-  const rear = back + (body.vest.kind === 'plate' ? 0.036 : 0.014)
+  const rear = back + (body.vest?.kind === 'plate' ? 0.036 : 0.014)
+  if (body.back === 'swords') {
+    // Dos espadas cruzadas, con la empuñadura sobre los hombros.
+    for (const side of [-1, 1]) {
+      const at = (t) => [side * (0.17 - t * 0.36), 1.56 - t * 0.56, rear + 0.02 + (side > 0 ? 0.022 : 0)]
+      add('hard', sweep([at(0.22), at(0.6), at(1.05)], 0.0125, { wide: 1.6, steps: 16, radial: 10 }))
+      add('scarf', sweep([at(-0.16), at(0.02), at(0.19)], 0.011, { wide: 1.2, steps: 10, radial: 10 }))
+      add('paint', tint(new THREE.CylinderGeometry(0.03, 0.03, 0.007, 20), 0xd9a93a), at(0.2), [0, 0, side * -0.57])
+    }
+  }
+  if (body.back === 'cape') {
+    // Capa que se abre hacia abajo. Dos caras, para que se vea por los dos lados.
+    const at = (flip) => (u, v) => {
+      const s = (flip ? u : 1 - u) * 2 - 1
+      const wide = 0.17 + v * 0.17
+      const fold = Math.sin(s * 11 + v * 2) * 0.016 * v
+      return [s * wide, 1.47 - v * 0.95, back - 0.012 + (1 - Math.abs(s) ** 3) * 0.045 + v * 0.11 + fold + (flip ? 0.004 : 0)]
+    }
+    for (const flip of [false, true]) {
+      const cloth = sheet(36, 18, at(flip))
+      const { uv } = cloth.attributes
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 4)
+      add('scarf', cloth)
+    }
+    for (const side of [-1, 1]) add('paint', tint(ellipsoid(0.022, 0.022, 0.01, 16, 12), 0xd9a93a), [side * strap * 1.15, 1.43, front + 0.012], [-0.4, 0, 0])
+  }
   if (body.back === 'pack') {
     add('gear', box(0.255, 0.33, 0.12, { round: 0.03, tile: 0.2 }), [0, 1.265, rear + 0.06])
     add('gear', box(0.262, 0.07, 0.128, { round: 0.022, tile: 0.2 }), [0, 1.418, rear + 0.06])

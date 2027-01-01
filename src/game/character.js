@@ -6,7 +6,7 @@ import { createHand, createHandMaterials } from './hand.js'
 import { addHead } from './headParts.js'
 import { createKnifeModel, holdKnife } from './knife.js'
 import { RUN_SPEED } from './physics.js'
-import { camoName, texture } from './textures.js'
+import { texture, uniformName } from './textures.js'
 
 // Color de cada jugador: brazalete, parches y etiqueta.
 export const TEAMS = [0xf4512c, 0x2f78c4, 0x3f9e52, 0x8f4fd0]
@@ -42,8 +42,9 @@ function createMaterials(body, team, reflections, { jaw }) {
   const surface = (name, color, bumpScale, roughness, extra) =>
     new THREE.MeshStandardMaterial({ color, roughness, bumpScale, ...(name && texture(name)), ...extra })
   return {
-    uniform: surface(camoName(body.camo), 0xffffff, 1, 0.95),
-    vest: surface('webbing', body.vest.color, 2.4, 0.9),
+    uniform: surface(uniformName(body), 0xffffff, 1, 0.95),
+    ...(body.pants && { pants: surface(uniformName({ pattern: 'plain', camo: [body.pants] }), 0xffffff, 1, 0.95) }),
+    vest: surface('webbing', body.vest?.color ?? body.gear, 2.4, 0.9),
     gear: surface('cordura', body.gear, 1, 0.9),
     hard: surface('polymer', body.hard, 0.8, 0.5, { envMap: reflections, envMapIntensity: 0.4 }),
     boots: surface('leather', body.boots, 0.9, 0.7),
@@ -97,11 +98,12 @@ export function createCharacter({ body, team, skin, label, reflections, bike }) 
 
   const { add, finish } = createAssembler(createMaterials(body, team, reflections, size.face))
   const on = (target) => (name, geometry, at, turn) => add(target, name, geometry, at, turn)
+  const dress = (target) => (name, ...piece) => add(target, name === 'uniform' && body.pants ? 'pants' : name, ...piece)
   addTorso(on(torso), body, size)
   addVest(on(torso), body, size)
   addHead(on(head), body, size.face)
   for (const { side, shoulder, elbow } of arms) addArm(on(shoulder), on(elbow), size, side)
-  for (const { side, hip, knee } of legs) addLeg(on(hip), on(knee), body, size, side)
+  for (const { side, hip, knee } of legs) addLeg(dress(hip), dress(knee), body, size, side)
   finish()
 
   // Las manos son las mismas que se ven en primera persona.

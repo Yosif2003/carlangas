@@ -89,7 +89,7 @@ test('el del arco dispara de lejos, y una flecha da a quien se queda quieto', ()
     for (let t = 0; t < 4; t += DT) {
       player.x += move * DT
       const { shot } = stepDwarf(dwarf, [player], platform, DT) ?? {}
-      if (shot) shots.fire('arrow', shot.from, shot.to)
+      if (shot) shots.fire({ kind: 'arrow', ...shot })
       found.push(...shots.step([player], DT))
     }
     return found
@@ -104,6 +104,6 @@ test('una flecha no atraviesa la roca', () => {
   const dwarf = createDwarf({ x: 0, z: -4, bow: true }, wall)
   assert.ok(!run(dwarf, [{ x: 0, y: 0, z: 4 }], 5, wall).some(({ shot }) => shot))
   const shots = createShots(wall)
-  shots.fire('arrow', { x: 0, y: 1, z: -3 }, { x: 0, y: 1, z: 4 })
+  shots.fire({ kind: 'arrow', from: { x: 0, y: 1, z: -3 }, to: { x: 0, y: 1, z: 4 } })
   for (let t = 0; t < 2; t += DT) assert.equal(shots.step([{ x: 0, y: 0, z: 4 }], DT).length, 0)
 })

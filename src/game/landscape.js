@@ -1,51 +1,15 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bake } from './assembler.js'
-import { addStadium } from './stadium.js'
+import { addArena } from './arenas.js'
+import { lettering } from './bossParts.js'
 import { textureInMeters } from './geometry.js'
+import { PLANTS } from './plants.js'
 import { texture } from './textures.js'
+import { THEMES } from './themes.js'
 
 const MUSTARD = 0xffc233
 const CREAM = 0xfff1d0
 const STRETCH = 45 // metros de paisaje que se funden juntos
-
-// Además de los colores, un tema puede cambiar la luz ([color, fuerza]), la de relleno
-// ([cielo, suelo, fuerza]), la niebla ([desde, hasta]), las nubes ([color, brillo propio]), lo
-// que hay debajo de ellas (floor), los montes y el halo del sol.
-export const THEMES = {
-  meadow: {
-    sky: 0xbfe0ee, zenith: 0x3f8fc9, stone: 0xb3a493, ground: 0x8cc456, groundTexture: 'grass', edge: 0xf3e6c8,
-    tuft: 0x86bd4c, leaves: [0x3c8a5a, 0x4c9c64], tufts: 2.6, flowers: 0.14, snowLine: 0.62,
-  },
-  snow: {
-    sky: 0xc8dbeb, zenith: 0x5d8fc4, stone: 0x8396aa, ground: 0xdbe8f2, groundTexture: 'snow', edge: 0xffc233,
-    tuft: 0xb5c0a0, leaves: [0x3f7f78, 0xeaf3f8], tufts: 0.5, flowers: 0, snowLine: 0.35,
-  },
-  autumn: {
-    sky: 0xf1e3cb, zenith: 0x6d9fc4, stone: 0x9a9088, ground: 0xb9a352, groundTexture: 'grass', edge: 0xf3e6c8,
-    tuft: 0xc29a48, leaves: [0xc96a2c, 0xe3a738], tufts: 2, flowers: 0.1, snowLine: 0.72, mountains: 0x8d8f96,
-    light: [0xffe6bd, 3.1], fill: [0xf6e9d2, 0x8a7350, 1.6],
-  },
-  desert: {
-    sky: 0xf4e2c0, zenith: 0x5c9fc9, stone: 0xd8bd92, ground: 0xe6cd9d, groundTexture: 'snow', edge: 0x8f6d4b,
-    tuft: 0x93a05a, leaves: [0x6f8f4a, 0x86a356], tufts: 0.3, flowers: 0.05, snowLine: 9, mountains: 0xc7a274,
-    light: [0xfff0cf, 3.5], fill: [0xfbeccd, 0xb08a5c, 1.6], clouds: [0xf6e6c6, 0xa08a62], floor: 0xefdcb4, cacti: true,
-  },
-  volcano: {
-    sky: 0x94422c, zenith: 0x1d1620, stone: 0x6a6468, ground: 0x8a8486, groundTexture: 'rock', edge: 0xffb13d,
-    tuft: 0x8d6a4c, leaves: [0x4b3f3a, 0x5d4a3f], tufts: 0.25, flowers: 0, snowLine: 9, mountains: 0x54464c, glow: 0xffa35c,
-    light: [0xffdcb8, 3.2], fill: [0xc0a6a4, 0xc2501c, 1.7], clouds: [0x4a3634, 0x2b1310], floor: 0xff6a1f, fog: [60, 400],
-  },
-  night: {
-    sky: 0x2f5876, zenith: 0x0b1434, stone: 0x77859c, ground: 0xb9cde4, groundTexture: 'snow', edge: 0xffc233,
-    tuft: 0x7f93a0, leaves: [0x2c5f63, 0xc9dcec], tufts: 0.4, flowers: 0, snowLine: 0.3, mountains: 0x4d6484, glow: 0xcfe2ff,
-    light: [0xc7dcff, 2.3], fill: [0xa9c4ec, 0x3a4668, 1.5], clouds: [0x8fa6c6, 0x1d2c48], floor: 0x2b4464, aurora: true,
-  },
-  stadium: {
-    sky: 0xbfe0ee, zenith: 0x2f7fc0, stone: 0xa9a29a, ground: 0x74c04e, groundTexture: 'grass', edge: 0xf3e6c8,
-    tuft: 0x6fb548, leaves: [0x3c8a5a, 0x4c9c64], tufts: 0.5, flowers: 0, snowLine: 0.55,
-  },
-}
 
 // Azar repetible: el paisaje es siempre el mismo.
 function createRandom(seed) {
@@ -213,28 +177,6 @@ function branchGeometry() {
   return geometry
 }
 
-// Cactus de brazos, con las costillas marcadas.
-function cactusGeometry() {
-  const limb = (points, radius) => {
-    const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...point)))
-    const tube = new THREE.TubeGeometry(curve, 10, radius, 16)
-    const { position, normal } = tube.attributes
-    for (let i = 0; i < position.count; i++) {
-      const dent = i % 17 % 2 ? 0.86 : 1.06
-      const inward = radius * (dent - 1)
-      position.setXYZ(i, position.getX(i) + normal.getX(i) * inward, position.getY(i) + normal.getY(i) * inward, position.getZ(i) + normal.getZ(i) * inward)
-    }
-    return [tube, new THREE.SphereGeometry(radius, 12, 8).translate(...points.at(-1))]
-  }
-  const geometry = mergeGeometries([
-    ...limb([[0, -0.3, 0], [0, 1.6, 0], [0, 3.4, 0]], 0.42),
-    ...limb([[0, 1.3, 0], [0.85, 1.4, 0], [1.05, 2, 0], [1.05, 2.7, 0]], 0.26),
-    ...limb([[0, 1.8, 0], [-0.75, 1.9, 0.1], [-0.95, 2.4, 0.1], [-0.95, 3, 0.1]], 0.23),
-  ])
-  geometry.computeVertexNormals()
-  return geometry
-}
-
 // Cúpula que va del color del horizonte al azul del cenit, con halo junto al sol.
 function addSky(scene, { sky, zenith, glow: halo = 0xfff6df }) {
   const geometry = new THREE.SphereGeometry(800, 32, 24)
@@ -269,8 +211,7 @@ function addFlag(scene, { x, y, z }, height, color) {
   return { material, cloth, width: size[0] }
 }
 
-// Cortinas de luz y estrellas.
-function addAurora(dome, random) {
+function addStars(dome, random) {
   const stars = new Float32Array(900)
   for (let i = 0; i < stars.length; i += 3) {
     const [turn, up] = [random() * 6.283, 0.12 + random() * 0.85]
@@ -279,6 +220,38 @@ function addAurora(dome, random) {
   }
   const points = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(stars, 3))
   dome.add(new THREE.Points(points, new THREE.PointsMaterial({ color: 0xeaf4ff, size: 1.8, sizeAttenuation: false, fog: false })))
+}
+
+// Un astro enorme al final del camino: la luna o un sol retro a franjas.
+function addDisc(dome, kind) {
+  const map = lettering(512, 512, (context) => {
+    const circle = (x, y, r) => {
+      context.beginPath()
+      context.arc(x, y, r, 0, 7)
+      context.fill()
+    }
+    const shade = context.createLinearGradient(0, 0, 0, 512)
+    for (const [at, color] of kind === 'moon' ? [[0, '#fffdf2'], [1, '#e3e6f2']] : [[0, '#ffe66b'], [0.5, '#ff7a6b'], [1, '#ff2fb4']]) shade.addColorStop(at, color)
+    context.fillStyle = shade
+    circle(256, 256, 250)
+    if (kind === 'moon') {
+      context.fillStyle = 'rgb(150 160 190 / 35%)'
+      for (const [x, y, r] of [[170, 160, 62], [330, 130, 34], [300, 260, 74], [150, 320, 48], [390, 330, 40], [240, 410, 52], [90, 230, 24], [420, 220, 22]]) circle(x, y, r)
+    } else {
+      context.globalCompositeOperation = 'destination-out'
+      for (let i = 0; i < 7; i++) context.fillRect(0, 270 + i * 34, 512, 5 + i * 3)
+    }
+  })
+  const disc = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).scale(kind === 'moon' ? 260 : 300, kind === 'moon' ? 260 : 300, 1), new THREE.MeshBasicMaterial({
+    map, transparent: true, fog: false, depthWrite: false, toneMapped: false,
+  }))
+  disc.position.set(kind === 'moon' ? 150 : 0, kind === 'moon' ? 260 : 120, -690)
+  disc.lookAt(0, 0, 0)
+  dome.add(disc)
+}
+
+// Cortinas de luz.
+function addAurora(dome) {
   return [0x4dffb0, 0x59c8ff, 0xb27bff].map((tone, n) => {
     const geometry = new THREE.PlaneGeometry(1, 1, 90, 6)
     const { position } = geometry.attributes
@@ -334,7 +307,7 @@ function addMountains(scene, random, { snowLine, mountains = 0x7690a6 }, centerZ
   }
 }
 
-export function buildLandscape(scene, { boxes, checkpoints, goal, boss, theme: themeName }) {
+export function buildLandscape(scene, { boxes, checkpoints, goal, boss, theme: themeName }, light = false) {
   const theme = THEMES[themeName]
   const centerZ = goal.z / 2
   const random = createRandom(11)
@@ -347,7 +320,8 @@ export function buildLandscape(scene, { boxes, checkpoints, goal, boss, theme: t
   const flowers = []
   const trunks = []
   const leaves = []
-  const cacti = []
+  const plants = []
+  const plant = PLANTS[theme.plant]
   const tint = new THREE.Color()
   const rocks = new THREE.Group()
 
@@ -365,7 +339,7 @@ export function buildLandscape(scene, { boxes, checkpoints, goal, boss, theme: t
     addMesh(rocks, textureInMeters(turfGeometry(width, depth, random), 3, at), ground, x, max.y - 0.15, z)
     // Borde claro en el lado por el que se llega.
     addMesh(rocks, textureInMeters(new THREE.BoxGeometry(width + 0.1, 0.34, 0.3), 1.8, at), edge, x, max.y - 0.155, max.z - 0.07)
-    for (let i = 0; i < width * depth * theme.tufts; i++) {
+    for (let i = 0; i < width * depth * theme.tufts * (light ? 0.35 : 1); i++) {
       const size = 0.6 + random() * 0.8
       const plant = {
         x: x + (random() - 0.5) * (width - 0.5),
@@ -402,8 +376,9 @@ export function buildLandscape(scene, { boxes, checkpoints, goal, boss, theme: t
             z: center + (random() - 0.5) * (depth - 3),
             turn: random() * 6, sx: size, sy: size, sz: size,
           }
-          if (theme.cacti) {
-            cacti.push({ ...tree, y: top + 0.2, color: theme.leaves[i % 2] })
+          if (plant) {
+            const scale = size * (plant.size ?? 1)
+            plants.push({ ...tree, y: top + 0.2, sx: scale, sy: scale, sz: scale, color: theme.leaves[i % 2] })
             continue
           }
           trunks.push({ ...tree, y: top + 0.9 * size })
@@ -432,14 +407,17 @@ export function buildLandscape(scene, { boxes, checkpoints, goal, boss, theme: t
   const double = { side: THREE.DoubleSide, vertexColors: true, flatShading: false }
   addInstances(scene, tuftGeometry(), standard(0xffffff, double), tufts, false)
   addInstances(scene, flowerGeometry(), standard(0xffffff, double), flowers, false)
-  addInstances(scene, new THREE.CylinderGeometry(0.2, 0.3, 1.8, 9), textured('bark', 0x8a6242, 3), trunks)
+  addInstances(scene, new THREE.CylinderGeometry(0.2, 0.3, 1.8, 9), textured('bark', 0x8a6242, 3), trunks, !light)
   const needles = standard(0xffffff, { ...texture('needles', 4, 2), bumpScale: 4 })
-  addInstances(scene, branchGeometry(), needles, leaves)
-  if (cacti.length) addInstances(scene, cactusGeometry(), standard(0xffffff, { roughness: 0.8 }), cacti)
+  addInstances(scene, branchGeometry(), needles, leaves, !light)
+  if (plant) {
+    const painted = plant.plain ? {} : { vertexColors: true, side: THREE.DoubleSide }
+    addInstances(scene, plant.shape(), standard(0xffffff, { roughness: 0.8, ...painted, emissive: theme.leaves[0], emissiveIntensity: plant.shine ?? 0 }), plants, !light)
+  }
 
   // Mar de nubes.
   const clouds = []
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < (light ? 220 : 420); i++) {
     const size = 7 + random() * 15
     clouds.push({
       x: (random() - 0.5) * 420, y: -21 + random() * 3, z: centerZ + (random() - 0.5) * 440,
@@ -457,9 +435,16 @@ export function buildLandscape(scene, { boxes, checkpoints, goal, boss, theme: t
   scene.add(floor)
 
   const dome = addSky(scene, theme)
-  const curtains = theme.aurora ? addAurora(dome, random) : []
+  if (theme.stars) addStars(dome, random)
+  if (theme.disc) addDisc(dome, theme.disc)
+  const curtains = theme.aurora ? addAurora(dome) : []
+  if (theme.grid) {
+    const grid = new THREE.GridHelper(900, 90, theme.grid, theme.grid)
+    grid.position.set(0, -17, centerZ)
+    scene.add(grid)
+  }
   addMountains(scene, random, theme, centerZ)
-  const stadium = boss && addStadium(scene, boxes.at(-1), random)
+  const arena = boss && addArena(scene, theme.arena, boxes.at(-1), random)
 
   const flags = checkpoints.map((point, i) =>
     i === 0 ? null : addFlag(scene, { ...point, x: point.x - 3.5 }, 2.4, CREAM))
@@ -470,9 +455,9 @@ export function buildLandscape(scene, { boxes, checkpoints, goal, boss, theme: t
     sun: { x: 14, y: 30, z: 16 },
     /** El cielo acompaña a la cámara. */
     follow: ({ x, y, z }) => dome.position.set(x, y, z),
-    /** Ondea las banderas y mueve la aurora y la grada. */
+    /** Ondea las banderas y mueve la aurora y el campo del jefe. */
     update(time) {
-      stadium?.update(time)
+      arena?.(time)
       curtains.forEach((curtain, i) => {
         curtain.rotation.y = Math.sin(time * 0.05 + i) * 0.12
         curtain.material.opacity = 0.75 + Math.sin(time * 0.4 + i * 2) * 0.25
