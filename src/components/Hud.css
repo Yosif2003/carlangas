@@ -1,0 +1,81 @@
+/* Inventario: abajo, en el centro de la vista de cada jugador. */
+.arsenal { position: absolute; bottom: 1rem; left: 50%; display: flex; align-items: flex-end; gap: 0.5rem; transform: translateX(-50%); }
+.arsenal ol { display: flex; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4.6rem;
+  height: 2.9rem;
+  padding: 0;
+  border: 0;
+  background: rgb(6 35 42 / 78%);
+}
+.slot .weapon-icon { width: 3.5rem; fill: var(--cream); }
+.slot kbd { position: absolute; top: 0; left: 0.25rem; font-size: 0.85rem; line-height: 1.3; }
+.slot small { position: absolute; right: 0.25rem; bottom: 0; font-size: 0.9rem; line-height: 1.3; color: var(--cream); }
+.slot:disabled .weapon-icon { opacity: 0.28; }
+.slot[data-held] { background: var(--night); box-shadow: inset 0 -0.25rem var(--mustard); }
+.slot[data-held] .weapon-icon { fill: var(--mustard); }
+.hud .ammo { position: static; min-width: 5.6rem; padding: 0.1em 0.5em; font-family: 'Bungee', sans-serif; line-height: 1.3; text-align: right; }
+.hud .ammo[hidden] { display: none; }
+.ammo strong { font-size: 1.5em; font-weight: 400; color: var(--mustard); }
+.ammo[data-low] strong { color: #ef4b4b; }
+.ammo span { font-size: 0.75em; }
+
+/* Mira, y la marca de haber acertado */
+.crosshair { position: absolute; top: 50%; left: 50%; width: 1.6rem; aspect-ratio: 1; margin: -0.8rem; }
+.crosshair[hidden] { display: none; }
+.crosshair::before, .crosshair::after {
+  content: '';
+  position: absolute;
+  background:
+    linear-gradient(var(--cream) 0 0) 0 / 32% 100% no-repeat,
+    linear-gradient(var(--cream) 0 0) 100% / 32% 100% no-repeat;
+  filter: drop-shadow(0 0 1px #000);
+}
+.crosshair::before { inset: calc(50% - 1px) 0; }
+.crosshair::after { inset: calc(50% - 1px) 0; transform: rotate(90deg); }
+.hit-mark {
+  position: absolute;
+  inset: -0.25rem;
+  opacity: 0;
+  background:
+    linear-gradient(45deg, transparent 48%, var(--mark) 48% 52%, transparent 52%),
+    linear-gradient(-45deg, transparent 48%, var(--mark) 48% 52%, transparent 52%);
+  mask: radial-gradient(circle, transparent 30%, #000 32%);
+  --mark: var(--cream);
+}
+.hit-mark[data-kind='kill'] { --mark: #ff5340; }
+
+/* Con quién se juega en red y por dónde va cada quien */
+.ranking { position: absolute; top: 5.6rem; left: 1rem; display: grid; gap: 0.15rem; width: 8.2rem; margin: 0; padding: 0; list-style: none; }
+.ranking li { display: grid; gap: 0.1rem; padding: 0.05em 0.5em 0.3em; font-size: 1rem; line-height: 1.2; background: rgb(6 35 42 / 78%); }
+.ranking span { overflow: hidden; color: var(--player); text-overflow: ellipsis; white-space: nowrap; }
+.ranking progress { width: 100%; height: 0.3rem; }
+.ranking [data-gone] { opacity: 0.4; }
+
+/* Pantalla partida: todo más pequeño */
+.hud-trio .arsenal { bottom: 0.6rem; }
+.hud-trio .slot, .hud-duo .slot { width: 3.5rem; height: 2.2rem; }
+.hud-trio .slot .weapon-icon, .hud-duo .slot .weapon-icon { width: 2.7rem; }
+.hud-trio .ammo, .hud-duo .ammo { min-width: 4.8rem; font-size: 1rem; }
+
+/* En el móvil se toca para cambiar de arma, entre la palanca y los botones. */
+.game-touch .hud { z-index: 1; }
+.game-touch .arsenal { bottom: calc(0.5rem + env(safe-area-inset-bottom)); gap: 0.3rem; flex-direction: column; align-items: center; }
+.game-touch .slot { width: 3.3rem; height: 2.5rem; pointer-events: auto; touch-action: none; }
+.game-touch .slot .weapon-icon { width: 2.6rem; }
+.game-touch .slot small { font-size: 0.75rem; }
+.game-touch .ammo { order: -1; min-width: 0; }
+.game-touch .ranking { top: 3.6rem; left: 0.5rem; width: 6.5rem; }
+.game-touch .ranking li { font-size: 0.8rem; }
+.game-touch .if-gun, .game-touch[data-armed] .if-knife { display: none; }
+/* Son palabras más largas: así caben en el botón. */
+.game-touch[data-armed] .if-gun { display: inline; margin-inline: -1em; font-size: 0.72em; }
+@media (orientation: portrait) {
+  .game-touch .arsenal { left: 0.5rem; transform: none; }
+  .game-touch .ranking { top: 7.5rem; }
+  /* El aviso, al lado de la clasificación y no encima. */
+  .game-touch .hud:has(.ranking) .game-hint { left: 7.5rem; right: 0.5rem; width: auto; max-width: none; transform: none; }
+}

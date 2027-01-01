@@ -1,17 +1,19 @@
 import * as THREE from 'three'
-import { createBoss, endIntro, isFighting, stepBoss, strikeBoss } from './boss.js'
+import { createBattle } from './battle.js'
+import { isFighting } from './boss.js'
 import { introShot, introTimes } from './bossIntro.js'
 import { createBossModel } from './bossModel.js'
 import { BOSSES } from './bosses.js'
-import { HEARTS, inReach } from './combat.js'
 import { createControls } from './controls.js'
 import { releaseFaces } from './faceTexture.js'
+import { createGhost } from './ghost.js'
 import { createHorde } from './horde.js'
 import { buildLandscape } from './landscape.js'
 import { createResolution } from './resolution.js'
 import { createRunner } from './runner.js'
 import { createScatter } from './scatter.js'
 import { createShots } from './shots.js'
+import { createSparks } from './sparks.js'
 import { TOUCH } from '../services/touch.js'
 import { createReflections, releaseTextures } from './textures.js'
 import { THEMES } from './themes.js'
@@ -23,9 +25,12 @@ const VIBRATION = {
   slash: [0.3, 70], backslash: [0.3, 70], stab: [0.45, 90],
   hit: [0.5, 90], kill: [0.7, 160], hurt: [0.8, 200], down: [1, 320],
   heart: [0.4, 120], ride: [0.6, 180], park: [0.3, 90], empty: [0.6, 260], shout: [1, 350],
+  ammo: [0.3, 100], desert: [0.8, 90], spas: [1, 150], ak47: [0.5, 50],
 }
-// Monedas por vencer a cada uno.
-const REWARD = { dwarf: 2, boss: 60 }
+// Cuánto se perdona la puntería, en radianes: con los dedos cuesta más que con el ratón.
+const ASSIST = TOUCH ? 0.045 : 0.014
+// Con la pausa abierta en una partida en red, el mundo sigue y uno se queda quieto.
+const STILL = { side: 0, ahead: 0, turn: 0, tilt: 0, jump: false, fire: false, pressed: new Set() }
 
 // Parte de la pantalla de cada jugador: [izquierda, abajo, ancho, alto], de 0 a 1.
 const VIEWS = {
@@ -37,17 +42,20 @@ const VIEWS = {
 }
 
 /**
- * Crea un nivel dentro de `container`. looks: el aspecto de cada jugador,
- * [{ skin: manos, body: personaje, bike: moto, si hay }], de uno a cuatro.
- * Con más de uno, la pantalla se parte. Avisa con: onPause(), onWin(segundos, jugador,
- * { coins, rode: si ha usado la moto }), onEvent(nombre), onBoss(si hay pelea con el jefe),
- * onIntro('start' al presentar al jefe, 'name' con su cartel y null al acabar) y
- * onFrame(segundos, [{ hint, progress, hearts, fuel }], { coins, boss: su vida, de 0 a 1 }).
+ * Crea un nivel dentro de `container`. looks: el aspecto de cada jugador, [{ skin: manos,
+ * body: personaje, bike: moto, si hay, weapons: armas que tiene, name }]. Sin `net`, todos
+ * juegan aquí, hasta cuatro, y con más de uno la pantalla se parte. Con `net` (ver lobby.js)
+ * aquí solo juega el de net.seat y los demás, hasta ocho, llegan por la red. Avisa con:
+ * onPause(), onWin(segundos, jugador, { coins, rode: si ha usado la moto }), onEvent(nombre,
+ * volumen de 0 a 1), onBoss(si hay pelea con el jefe), onIntro('start' al presentar al jefe,
+ * 'name' con su cartel y null al acabar) y onFrame(segundos, [{ hint, progress, hearts, fuel,
+ * arms }], { coins, boss: su vida, de 0 a 1, everyone: [{ progress, here }] }).
  */
-export function createGame(container, level, looks, { onPause, onWin, onEvent, onBoss, onIntro, onFrame }) {
+export function createGame(container, level, looks, { onPause, onWin, onEvent, onBoss, onIntro, onFrame }, net = null) {
   const { hints } = level
   const theme = THEMES[level.theme]
-  const players = looks.length
+  const everyone = looks.length
+  const players = net ? 1 : everyone // los que juegan en esta pantalla
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   const views = VIEWS[players]
   // Con más jugadores todo se dibuja más veces: se parte de menos resolución.
@@ -87,17 +95,31 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
 
   const landscape = buildLandscape(scene, level, TOUCH)
   const reflections = createReflections(renderer)
-  const runners = looks.map(({ skin, body, bike }, i) => createRunner({
-    level, index: i, players, skin, body, bike, reflections, calm,
-  }))
-  for (const { character } of runners) scene.add(character.group)
+  const people = looks.map((look, seat) => {
+    const about = { level, seat, players: everyone, look, name: look.name, reflections, calm }
+    return net && seat !== net.seat ? createGhost(about) : createRunner(about)
+  })
+  const runners = net ? [people[net.seat]] : people
+  for (const { character } of people) scene.add(character.group)
   const horde = createHorde(scene, level, reflections, players > 1)
   const shots = createShots(level.boxes)
-  const scatter = createScatter(scene, level, shots, reflections)
+  const scatter = createScatter(scene, level, shots, reflections, looks.some(({ weapons }) => weapons.length))
+  const sparks = createSparks(scene, calm)
   const bossModel = level.boss && createBossModel(level.boss.id, reflections)
   if (bossModel) scene.add(bossModel.group)
-  let boss = null
-  let coins = 0
+  const battle = createBattle({
+    level, people, runners, horde, shots, pickups: scatter.pickups, bossModel, sparks, assist: ASSIST, net,
+    on: {
+      announce: (name, runner) => announce(name, runners.indexOf(runner)),
+      sound: onEvent,
+      boss: onBoss,
+      roar() {
+        onIntro('start')
+        cinema = { time: scenes.start, named: false }
+      },
+      shake: shakeAll,
+    },
+  })
   // Cámara de la presentación del jefe, y por qué segundo va mientras dura.
   const lens = new THREE.PerspectiveCamera(40, 1, 0.05, 1500)
   const scenes = introTimes(calm)
@@ -107,40 +129,49 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
   let time = 0
   let clock = 0
   let playing = false
+  let idle = false // en red, con la pausa abierta
+  let arrived = false // ya ha avisado de que ha llegado a la bandera
   let accumulator = 0
+  let lit = 0 // última bandera encendida
   let last = performance.now()
   let frame
   const size = { width: 1, height: 1 }
 
   const controls = createControls({
-    canvas, players, isPlaying: () => playing, onPause: pause, signal: events.signal,
+    canvas, players, isPlaying: () => playing && !idle, onPause: pause, signal: events.signal,
   })
 
   function reset() {
     time = 0
     accumulator = 0
+    arrived = false
+    lit = 0
     landscape.lightCheckpoint(0)
     for (const runner of runners) runner.reset()
-    horde.reset()
-    shots.reset()
-    scatter.pickups.reset()
-    coins = 0
+    battle.reset()
+    sparks.reset()
     if (!level.boss) return
-    boss = createBoss(level.boss, level.boxes, players)
     cinema = null
     onIntro(null)
     onBoss(false)
   }
 
-  function stop() {
-    playing = false
+  function release() {
     controls.clear()
     if (document.pointerLockElement === canvas) document.exitPointerLock()
   }
 
+  function stop() {
+    playing = false
+    release()
+  }
+
   function pause() {
-    if (!playing) return
-    stop()
+    if (!playing || idle) return
+    if (net) {
+      idle = true
+      release()
+    } else stop()
     onPause()
   }
 
@@ -149,64 +180,15 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
     if (VIBRATION[name]) controls.vibrate(player, ...VIBRATION[name])
   }
 
-  function wound(player, from, kind) {
-    const harm = runners[player].hurt(from, kind)
-    if (harm) announce(harm, player)
-    return harm
+  function shakeAll() {
+    runners.forEach((_, i) => controls.vibrate(i, ...VIBRATION.shout))
   }
 
-  // Las cuchilladas alcanzan a los enanos, al jefe y también a los demás jugadores.
-  function swing(runner, i) {
-    if (!runner.takeSwing()) return
-    const { kill, hit } = horde.strike(runner.feet, runner.yaw)
-    coins += kill * REWARD.dwarf
-    if (kill || hit) announce(kill ? 'kill' : 'hit', i)
-    const outcome = boss && strikeBoss(boss, runner.feet, runner.yaw)
-    if (outcome) {
-      bossModel.flash()
-      announce(outcome, i)
-      if (outcome === 'beaten') {
-        coins += REWARD.boss
-        onBoss(false)
-      }
-    }
-    runners.forEach((other, j) => {
-      if (other === runner || !inReach(runner.feet, runner.yaw, other.feet)) return
-      if (wound(j, runner.feet)) announce('hit', i)
-    })
-  }
-
-  function stepFoes() {
-    const feet = runners.map((runner) => runner.feet)
-    for (const { growl, hit, shot, from } of horde.step(feet, DT)) {
-      if (growl) onEvent('growl')
-      if (shot) {
-        shots.fire({ kind: 'arrow', ...shot })
-        onEvent('shot')
-      }
-      if (hit !== undefined) wound(hit, from)
-    }
-    if (boss) {
-      for (const { event, ball, hit, from } of stepBoss(boss, feet, DT)) {
-        if (event === 'roar') {
-          onBoss(true)
-          onIntro('start')
-          cinema = { time: scenes.start, named: false }
-        }
-        if (event) onEvent(event)
-        if (event === 'shout') shakeAll()
-        if (ball) shots.fire(ball)
-        if (hit !== undefined) wound(hit, from)
-      }
-    }
-    for (const { hit, from, kind } of shots.step(feet, DT)) wound(hit, from, kind)
-  }
-
-  const shakeAll = () => runners.forEach((_, i) => controls.vibrate(i, ...VIBRATION.shout))
+  const keysOf = (i, dt) => (idle ? STILL : controls.read(i, dt))
 
   // Mientras dura la presentación, todo lo demás espera. Saltando se omite.
   function stepCinema(dt) {
-    const pressed = runners.map((_, i) => controls.read(i, dt).pressed)
+    const pressed = runners.map((_, i) => keysOf(i, dt).pressed)
     if (pressed.some((keys) => keys.has('pause'))) {
       pause()
       return
@@ -219,34 +201,29 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
       onEvent('shout')
       shakeAll()
     }
-    const skipped = cinema.time > scenes.start + 0.7 && pressed.some((keys) => keys.has('jump'))
+    // En red no se salta: la pelea empieza a la vez para todos.
+    const skipped = !net && cinema.time > scenes.start + 0.7 && pressed.some((keys) => keys.has('jump'))
     const { state, time: held } = introShot(cinema.time, bossModel.face, calm)
-    bossModel.update({ ...boss, state, time: held }, dt)
+    bossModel.update({ ...battle.boss, state, time: held }, dt)
     if (cinema.time < scenes.end && !skipped) return
     cinema = null
-    endIntro(boss)
+    battle.endIntro()
     onIntro(null)
-  }
-
-  function collect() {
-    for (const { kind, player } of scatter.pickups.collect(
-      runners.map(({ feet, hearts }) => ({ pos: feet, full: hearts === HEARTS })),
-    )) {
-      if (kind === 'coin') coins += 1
-      else runners[player].heal()
-      announce(kind, player)
-    }
   }
 
   function simulate(dt) {
     for (const [i, runner] of runners.entries()) {
-      const input = controls.read(i, dt)
+      const input = keysOf(i, dt)
       if (input.pressed.has('pause')) {
         pause()
-        return
+        if (!net) return
       }
-      const move = runner.steer(input)
-      if (move) announce(move, i)
+      for (const move of runner.steer(input, dt)) {
+        if (move === 'shot') {
+          announce(runner.weapon.id, i)
+          battle.shoot(runner)
+        } else announce(move, i)
+      }
     }
     accumulator += dt
     while (playing && !cinema && accumulator >= DT) {
@@ -255,26 +232,41 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
       for (const [i, runner] of runners.entries()) {
         const event = runner.tick(DT)
         // Con jefe, la bandera no cuenta hasta vencerlo.
-        if (event === 'goal' && boss && boss.state !== 'down') continue
+        if (event === 'goal' && battle.boss && battle.boss.state !== 'down') continue
         if (event === 'goal') {
-          stop()
-          onWin(time, i, { coins, rode: runner.rode })
+          arrive(runner)
           break
-        }
-        if (event === 'checkpoint') {
-          landscape.lightCheckpoint(Math.max(...runners.map(({ checkpoint }) => checkpoint)))
         }
         if (event) announce(event, i)
       }
       if (!playing) break
-      runners.forEach(swing)
-      stepFoes()
-      collect()
+      for (const runner of runners) {
+        if (!runner.takeSwing()) continue
+        battle.swing(runner)
+        battle.gesture()
+      }
+      battle.step(DT)
+      battle.collect(DT)
     }
+    const reached = Math.max(...people.map(({ checkpoint }) => checkpoint))
+    if (reached > lit) landscape.lightCheckpoint(lit = reached)
     if (cinema) accumulator = 0
-    for (const runner of runners) runner.animate(dt)
+    for (const person of people) person.animate(dt)
     horde.update(dt)
-    bossModel?.update(boss, dt)
+    bossModel?.update(battle.boss, dt)
+  }
+
+  const finish = (seat, seconds) => {
+    stop()
+    onWin(seconds, seat, { coins: battle.coins, rode: runners.some(({ rode }) => rode) })
+  }
+  // En red, quien llega avisa y el servidor dice quién ha sido el primero.
+  function arrive(runner) {
+    if (!net) finish(runner.seat, time)
+    else if (!arrived) {
+      arrived = true
+      net.win(time)
+    }
   }
 
   // Luz y cielo alrededor de un punto, vistos desde una cámara.
@@ -287,7 +279,7 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
 
   // La presentación ocupa toda la pantalla, también con varios jugadores.
   function drawCinema() {
-    const { pos, yaw } = boss
+    const { pos, yaw } = battle.boss
     const { angle, distance, height, look, aside, shake } = introShot(cinema.time, bossModel.face, calm)
     const aspect = size.width / size.height
     const turn = yaw + angle
@@ -301,7 +293,7 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
     lens.updateProjectionMatrix()
     renderer.setViewport(0, 0, size.width, size.height)
     renderer.setScissor(0, 0, size.width, size.height)
-    for (const { character } of runners) character.group.visible = false
+    for (const { character } of people) character.group.visible = false
     for (const shade of shades) shade.visible = false
     aim(pos, lens)
     renderer.render(scene, lens)
@@ -311,10 +303,10 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
     const view = [left * size.width, bottom * size.height, width * size.width, height * size.height]
     renderer.setViewport(...view)
     renderer.setScissor(...view)
-    for (const { character, position } of runners) {
+    people.forEach(({ character, position }, seat) => {
       // Si el rival está encima, se taparía la vista con su cuerpo por dentro.
-      character.group.visible = position.distanceTo(runner.position) > 0.75
-    }
+      character.group.visible = battle.present(seat) && position.distanceTo(runner.position) > 0.75
+    })
     hidden = runner.character.group
     for (const shade of shades) shade.visible = false
     // El sol queda detrás: ilumina lo que hay delante y tu sombra te precede.
@@ -336,18 +328,25 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
     if (playing) adaptResolution(now - last)
     last = now
     clock += dt
+    battle.listen()
     if (playing && cinema) stepCinema(dt)
     else if (playing) simulate(dt)
-    for (const runner of runners) runner.place(accumulator / DT)
+    if (playing) battle.share(dt)
+    sparks.update(dt)
+    for (const person of people) person.place(accumulator / DT)
     if (!calm) landscape.update(clock)
+    const { boss } = battle
     scatter.update(calm ? 0 : clock, boss)
     scatter.hidePickups(cinema !== null)
     if (cinema) drawCinema()
     else runners.forEach((runner, i) => draw(runner, views[i]))
-    onFrame(time, runners.map(({ position, progress, hearts, fuel }) => ({
+    onFrame(time, runners.map(({ position, progress, hearts, fuel, arms }) => ({
       hint: boss?.state === 'down' ? `¡${BOSSES[level.boss.id].name} se rinde! Corre a la bandera.` : hints.find(({ until }) => position.z > until).text,
-      progress, hearts, fuel,
-    })), { coins, boss: boss && isFighting(boss) ? boss.health / boss.total : null })
+      progress, hearts, fuel, arms,
+    })), {
+      coins: battle.coins, boss: boss && isFighting(boss) ? boss.health / boss.total : null,
+      everyone: people.map(({ progress }, seat) => ({ progress, here: battle.present(seat) })),
+    })
   }
 
   function resize() {
@@ -369,14 +368,14 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
     } catch {
       // Sin captura del ratón se mira arrastrando, con las teclas o con el mando.
     }
-    if (!playing && document.pointerLockElement === canvas) document.exitPointerLock()
+    if ((!playing || idle) && document.pointerLockElement === canvas) document.exitPointerLock()
   }
 
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement !== canvas) pause()
   }, { signal: events.signal })
   canvas.addEventListener('click', () => {
-    if (playing && document.pointerLockElement !== canvas) lockMouse()
+    if (playing && !idle && document.pointerLockElement !== canvas) lockMouse()
   }, { signal: events.signal })
   const observer = new ResizeObserver(resize)
   observer.observe(container)
@@ -384,7 +383,7 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
   scene.traverse((object) => object.userData.shade && shades.push(object))
   reset()
   horde.update(0)
-  bossModel?.update(boss, 0)
+  bossModel?.update(battle.boss, 0)
   resize()
   frame = requestAnimationFrame(render)
 
@@ -392,9 +391,16 @@ export function createGame(container, level, looks, { onPause, onWin, onEvent, o
     play() {
       controls.clear()
       playing = true
+      idle = false
       lockMouse()
     },
     reset,
+    /** En red: el servidor ha dicho quién ha ganado, o nadie (-1). */
+    finish,
+    /** Saca un arma tocando el inventario. */
+    choose(player, id) {
+      if (playing && !idle && runners[player].choose(id)) announce('draw', player)
+    },
     dispose() {
       stop()
       cancelAnimationFrame(frame)

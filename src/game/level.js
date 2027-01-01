@@ -846,15 +846,33 @@ function coinsOf({ boxes, goal }) {
   return coins
 }
 
+// Cajas de munición: una junto a cada bandera, menos la salida, y otra al otro lado si ahí
+// espera un jefe.
+function ammoOf({ boxes, checkpoints, hearts, boss }) {
+  const rocks = boxes.filter(({ kind }) => kind === 'rock')
+  const clear = (spot) => boxes.some((box) => box.kind !== 'rock' && Math.abs(box.max.y - spot.y) < 0.01
+    && spot.x > box.min.x + 0.7 && spot.x < box.max.x - 0.7 && spot.z > box.min.z + 0.7 && spot.z < box.max.z - 0.7)
+    && !rocks.some((rock) => inside(rock, spot)) && !hearts.some((heart) => Math.hypot(heart.x - spot.x, heart.z - spot.z) < 1.5)
+  const beside = ({ x, y, z }, side) => [3, 2.4, 1.8]
+    .flatMap((far) => [1, 0, -1].map((ahead) => ({ x: x + side * far, y, z: z - ahead }))).find(clear)
+  return checkpoints.slice(1).flatMap((point, i) => {
+    const arena = boss && i === checkpoints.length - 2
+    const side = i % 2 ? 1 : -1
+    return (arena ? [side, -side] : [side]).map((one) => beside(point, one) ?? beside(point, -one))
+  }).filter(Boolean)
+}
+
 export const LEVELS = [
   CUMBRES, GLACIAR, BOSQUE, CANON, VOLCAN, AURORA, ESTADIO,
   AMANECER, RANCHO, CEREZOS, MEDIANOCHE, ARRECIFE, NEON, LUNA, OLIMPO,
-].map((level) => ({
-  hearts: [], ...level, coins: coinsOf(level),
+].map((level) => ({ hearts: [], ...level })).map((level) => ({
+  ...level, coins: coinsOf(level), ammo: ammoOf(level),
 }))
 
-/** Sitio de salida en un punto de control: los jugadores, uno al lado del otro. */
+/** Sitio de salida en un punto de control: los jugadores, uno al lado del otro y de cuatro en cuatro. */
 export const startOf = (point, player, players) => {
-  const gap = players === 4 ? 1.35 : 1.6
-  return { ...point, x: point.x + (player - (players - 1) / 2) * gap }
+  const row = Math.floor(player / 4)
+  const inRow = Math.min(players - row * 4, 4)
+  const gap = players > 3 ? 1.35 : 1.6
+  return { ...point, x: point.x + ((player % 4) - (inRow - 1) / 2) * gap, z: point.z + row * 1.5 }
 }

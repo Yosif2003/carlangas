@@ -11,8 +11,9 @@ const ACTIONS = [
   ['Stick izquierdo', 'correr'],
   ['Stick derecho', 'mirar'],
   ['✕', 'saltar'],
-  ['□ o R2', 'atacar'],
-  ['△', 'truco de cuchillo'],
+  ['□ o R2', 'atacar o disparar'],
+  ['R1', 'cambiar de arma'],
+  ['△', 'truco de cuchillo o recargar'],
   ['Options', 'pausa'],
 ]
 

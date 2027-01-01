@@ -2,7 +2,7 @@ import { MOST_FACES, readOwnFaces, writeOwnFaces } from './ownFaces.js'
 
 // Caras de personas de verdad, para ponérselas a cualquier personaje. Unas vienen con el
 // juego: sus fotos y su caras.json van en src/caras/, que no se sube al repositorio. Las
-// otras las añade cada cual con su foto y se quedan en su navegador (ownFaces.js).
+// otras las añade cada cual con su foto y se guardan en su navegador (ownFaces.js).
 // caras.json: [{ photo, id, label, points, skin, hair, hairStyle }]. points son los rasgos
 // en píxeles de la foto: eyes [izquierdo, derecho], hairline, nose, mouth y chin; y en
 // width, los píxeles del centro a cada borde de la cara a la altura de eyes, mouth y chin.
@@ -19,6 +19,7 @@ let own = readOwnFaces()
 
 export const getFaces = () => [...included, ...own]
 export const getOwnFaces = () => own
+export const getIncludedFaces = () => included
 
 /** Añade una cara propia o cambia la que tenga su id. Devuelve si se ha podido guardar. */
 export function saveOwnFace(face) {

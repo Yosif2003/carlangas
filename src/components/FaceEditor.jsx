@@ -259,7 +259,7 @@ export default function FaceEditor({ onPreview, onSave, onCancel }) {
   return (
     <div className="face-editor">
       <div className="face-side">
-        <p>Una foto de frente, con buena luz y sin gafas de sol es la que mejor queda. Se guarda solo en este navegador: no se sube a ningún sitio.</p>
+        <p>Una foto de frente, con buena luz y sin gafas de sol es la que mejor queda. Se guarda solo en este navegador. En una partida multijugador, el recorte de tu cara les llega a quienes juegan contigo.</p>
         <p>Usa fotos tuyas o de quien te dé permiso.</p>
         {note}
         <div className="face-buttons">

@@ -13,6 +13,8 @@ const TALL = 1.1
 const FRICTION = 14
 const BOW = { sight: 17, drop: 7, shy: 4.5, back: 1.7 } // hasta dónde dispara y cuándo se aparta
 const ABYSS = 14 // metros que cae antes de desaparecer
+/** Todas las posturas, por el número con el que viajan en una partida en red. */
+export const STATES = ['patrol', 'chase', 'windup', 'recover', 'stunned', 'dying', 'falling', 'aim', 'reload']
 /** Segundos que dura cada postura. */
 export const TIMES = { windup: 0.5, recover: 0.7, stunned: 0.45, dying: 1.3, aim: 1, reload: 1.5 }
 
@@ -185,9 +187,9 @@ export function stepDwarf(dwarf, players, boxes, dt) {
   return null
 }
 
-/** Recibe un golpe desde `from`. Devuelve 'kill' si es el último, o 'hit'. */
-export function hurtDwarf(dwarf, from) {
-  dwarf.health -= 1
+/** Recibe un golpe desde `from`; el cuchillo quita 1. Devuelve 'kill' si es el último, o 'hit'. */
+export function hurtDwarf(dwarf, from, amount = 1) {
+  dwarf.health -= amount
   const push = pushFrom(from, dwarf.pos)
   const force = dwarf.health > 0 ? 6.2 : 7.5
   Object.assign(dwarf.vel, { x: push.x * force, y: 2, z: push.z * force })

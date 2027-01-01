@@ -8,7 +8,7 @@ export const TOUCH = globalThis.matchMedia?.('(pointer: coarse)').matches ?? fal
 
 /** Estado inicial de los controles táctiles (ver phoneInput.js). */
 export const createTouchInput = () => ({
-  x: 0, y: 0, lookX: 0, lookY: 0, held: false,
+  x: 0, y: 0, lookX: 0, lookY: 0, held: false, fire: false,
   counts: Object.fromEntries(PHONE_ACTIONS.map((action) => [action, 0])),
 })
 
@@ -23,6 +23,29 @@ export function tapTouch(action) {
 }
 /** Botones que hacen falta: el de la moto, solo cuando hay moto. */
 export const touchActions = () => (getBike() ? ['ride', 'trick', 'attack', 'jump'] : ['trick', 'attack', 'jump'])
+
+/** No deja que se apague la pantalla. Devuelve cómo dejar de hacerlo. */
+export function keepAwake() {
+  let lock = null
+  let over = false
+  const ask = async () => {
+    if (document.hidden || over) return
+    try {
+      lock = await navigator.wakeLock?.request('screen')
+      if (over) lock?.release()
+    } catch {
+      // Sin https o con poca batería no se puede: la pantalla se apaga como siempre.
+    }
+  }
+  // El navegador la suelta al cambiar de aplicación: se vuelve a pedir al regresar.
+  document.addEventListener('visibilitychange', ask)
+  ask()
+  return () => {
+    over = true
+    document.removeEventListener('visibilitychange', ask)
+    lock?.release()
+  }
+}
 
 /** Pantalla completa y en horizontal, si el móvil lo permite. */
 export async function enterFullscreen() {

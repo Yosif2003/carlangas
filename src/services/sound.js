@@ -1,14 +1,15 @@
 // Efectos generados con Web Audio, sin archivos de audio.
 import { createVolume, getAudio } from './audio.js'
+import { playGun } from './gunSounds.js'
 
 const volume = createVolume('carlangas:volume', 60)
 
 export const getVolume = volume.get
 export const setVolume = volume.set
 
-function beep(from, to, duration) {
+function beep(from, to, duration, loud = 1) {
   const context = getAudio()
-  if (!context || volume.get() === 0) return
+  if (!context || volume.get() === 0 || loud < 0.02) return
   context.resume()
   const now = context.currentTime
   const oscillator = context.createOscillator()
@@ -16,7 +17,7 @@ function beep(from, to, duration) {
   oscillator.type = 'square'
   oscillator.frequency.setValueAtTime(from, now)
   oscillator.frequency.exponentialRampToValueAtTime(to, now + duration)
-  gain.gain.setValueAtTime((volume.get() / 100) * 0.12, now)
+  gain.gain.setValueAtTime((volume.get() / 100) * 0.12 * loud, now)
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration)
   oscillator.connect(gain).connect(context.destination)
   oscillator.start(now)
@@ -149,5 +150,9 @@ export function playShout({ say, says, female, pitch = 1, rate = 1 }) {
   speech.speak(words)
 }
 
-// Un truco nuevo sin sonido propio suena como el giro.
-export const playGameSound = (name) => beep(...(GAME_SOUNDS[name] ?? GAME_SOUNDS.spin))
+/** loud: de 0 a 1, según lo lejos que pase. */
+export function playGameSound(name, loud = 1) {
+  if (playGun(name, (volume.get() / 100) * 0.55 * loud)) return
+  // Un truco nuevo sin sonido propio suena como el giro.
+  beep(...(GAME_SOUNDS[name] ?? GAME_SOUNDS.spin), loud)
+}

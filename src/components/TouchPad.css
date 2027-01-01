@@ -69,6 +69,13 @@
   width: 24vmin;
   height: 24vmin;
 }
+.act-swap {
+  right: calc(63vmin + env(safe-area-inset-right));
+  bottom: calc(34vmin + env(safe-area-inset-bottom));
+  width: 20vmin;
+  height: 20vmin;
+}
+.act small { display: block; font-size: 0.65em; line-height: 1; }
 
 .act-pause {
   position: absolute;
@@ -86,4 +93,5 @@
   .act-attack { right: 6vmin; bottom: 45vmin; }
   .act-trick { right: 8vmin; bottom: 76vmin; }
   .act-ride { right: 8vmin; bottom: 104vmin; }
+  .act-swap { right: 10vmin; bottom: 132vmin; }
 }

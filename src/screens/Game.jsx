@@ -1,8 +1,6 @@
 import { useState } from 'react'
-import Panel from '../components/Panel'
 import { LEVELS } from '../game/level'
 import { playBack, playSelect } from '../services/sound'
-import { TOUCH } from '../services/touch'
 import Characters from './Characters'
 import LevelSelect from './LevelSelect'
 import Round from './Round'
@@ -10,16 +8,8 @@ import Round from './Round'
 // Elegir personaje y nivel, y jugarlo.
 export default function Game({ players, onBack, onGarage }) {
   const [index, setIndex] = useState(0)
+  const [round, setRound] = useState(0) // cuántas veces se ha vuelto a empezar
   const [step, setStep] = useState('characters') // 'characters', 'levels' o 'playing'
-
-  if (TOUCH && players > 1) {
-    return (
-      <Panel title={`${players} jugadores`} onBack={onBack}>
-        <p>En el móvil se juega con 1 jugador.</p>
-        <p>Para jugar entre varios, abre Carlangas en un ordenador: ahí cada móvil se conecta como mando escaneando un QR.</p>
-      </Panel>
-    )
-  }
 
   const goTo = (next, sound) => () => {
     sound()
@@ -48,11 +38,12 @@ export default function Game({ players, onBack, onGarage }) {
   const level = LEVELS[index]
   return (
     <Round
-      key={level.id}
+      key={`${level.id}-${round}`}
       level={level}
       players={players}
       onExit={goTo('levels', playBack)}
       onGarage={onGarage}
+      onAgain={() => setRound(round + 1)}
       onNext={index + 1 < LEVELS.length ? () => setIndex(index + 1) : undefined}
     />
   )

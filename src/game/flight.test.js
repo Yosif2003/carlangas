@@ -52,11 +52,11 @@ test('no atraviesa la roca ni se aleja del recorrido', () => {
 test('las monedas se cogen una vez, y el corazón espera a quien lo necesite', () => {
   const pickups = createPickups({ coins: [{ x: 0, y: 0.9, z: 0 }], hearts: [{ x: 0, y: 0, z: 0 }] })
   const pos = { x: 0, y: 0, z: 0 }
-  assert.deepEqual(pickups.collect([{ pos, full: true }]), [{ kind: 'coin', player: 0 }])
-  assert.deepEqual(pickups.collect([{ pos, full: true }]), [])
-  assert.deepEqual(pickups.collect([{ pos: { x: 9, y: 0, z: 0 } }, { pos, full: false }]), [{ kind: 'heart', player: 1 }])
+  assert.deepEqual(pickups.collect([{ pos, full: { heart: true } }]), [{ kind: 'coin', index: 0, player: 0 }])
+  assert.deepEqual(pickups.collect([{ pos, full: { heart: true } }]), [])
+  assert.deepEqual(pickups.collect([{ pos: { x: 9, y: 0, z: 0 } }, { pos }]), [{ kind: 'heart', index: 1, player: 1 }])
   pickups.reset()
-  assert.equal(pickups.collect([{ pos, full: false }]).length, 2)
+  assert.equal(pickups.collect([{ pos }]).length, 2)
 })
 
 test('la moto se compra solo si alcanza, y queda elegida', () => {

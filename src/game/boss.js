@@ -16,6 +16,9 @@ export const BOSS_TIMES = {
   spin: 2.3, dive: 1.7,
 }
 
+/** Todas las posturas, por el número con el que viajan en una partida en red. */
+export const BOSS_STATES = ['wait', 'down', ...Object.keys(BOSS_TIMES)]
+
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high)
 
 /** Jefe `id` en { x, z }, dentro de la plataforma que haya ahí. */
@@ -26,7 +29,7 @@ export function createBoss({ id, x, z }, boxes, players) {
   const total = spec.health + spec.more * (players - 1)
   return {
     spec, ground, pos: { x, y: ground.max.y, z }, yaw: Math.PI, state: 'wait', time: 0,
-    health: total, total, safe: 0, turn: 0, taken: 0, heading: { x: 0, z: 1 }, from: null, to: null, waves: [], sent: 0, struck: new Map(),
+    health: total, total, safe: 0, turn: 0, taken: 0, heading: { x: 0, z: 1 }, from: null, to: null, waves: [], sent: 0, shaken: 0, struck: new Map(),
   }
 }
 
@@ -71,8 +74,9 @@ const spread = (count) => Array.from({ length: count }, (_, i) =>
 
 function sendWave(boss) {
   const { x, y, z } = boss.pos
-  boss.waves.push({ x, y, z, radius: 0.5, hit: new Set() })
+  boss.waves.push({ id: boss.shaken, x, y, z, radius: 0.5, hit: new Set() })
   boss.sent += 1
+  boss.shaken += 1
 }
 
 // Daña a quien toca, pero no sin parar: entre un golpe y otro pasa un momento.
@@ -85,7 +89,8 @@ function bump(boss, players, reach) {
   })
 }
 
-function stepWaves(boss, players, dt) {
+/** Las ondas avanzan solas. Devuelve a quién alcanzan: [{ hit: jugador, from, wave: true }]. */
+export function stepWaves(boss, players, dt) {
   const hits = []
   for (const wave of boss.waves) {
     wave.radius += WAVE.speed * dt
@@ -94,7 +99,7 @@ function stepWaves(boss, players, dt) {
       const distance = Math.hypot(player.x - wave.x, player.z - wave.z)
       if (Math.abs(distance - wave.radius) > WAVE.width || player.y - wave.y > WAVE.height) return
       wave.hit.add(i)
-      hits.push({ hit: i, from: wave })
+      hits.push({ hit: i, from: wave, wave: true })
     })
   }
   boss.waves = boss.waves.filter(({ radius }) => radius < WAVE.limit)
@@ -259,15 +264,44 @@ export function endIntro(boss) {
   if (boss.state === 'intro') boss.time = BOSS_TIMES.intro - 0.4
 }
 
-/** Recibe una cuchillada. Devuelve 'hit', 'beaten' si se rinde, o null si no le afecta. */
-export function strikeBoss(boss, from, yaw) {
-  if (!isFighting(boss) || boss.state === 'intro' || boss.state === 'dive' || boss.safe > 0 || !inReach(from, yaw, boss.pos, REACH)) return null
-  boss.health -= 1
-  boss.safe = 0.28
-  boss.taken += 1
-  if (boss.health > 0) return 'hit'
+/** ¿Le afecta ahora un golpe? Ni en su presentación ni hundido en el suelo. */
+export const canHurt = (boss) => isFighting(boss) && boss.state !== 'intro' && boss.state !== 'dive'
+
+/** Encaja un golpe; el cuchillo quita 1. Devuelve 'hit', 'beaten' si se rinde, o null si no le afecta. */
+export function hurtBoss(boss, amount) {
+  if (!canHurt(boss)) return null
+  boss.health -= amount
+  boss.taken += amount
+  if (boss.health > 0.001) return 'hit'
+  surrender(boss)
+  return 'beaten'
+}
+
+/** Se rinde: se acaba la pelea. */
+export function surrender(boss) {
+  boss.health = 0
   boss.pos.y = boss.ground.max.y
   boss.waves = []
   enter(boss, 'down')
-  return 'beaten'
+}
+
+/** ¿Lo alcanza una cuchillada? Entre una y otra pasa un momento. */
+export const inStrike = (boss, from, yaw) => canHurt(boss) && boss.safe <= 0 && inReach(from, yaw, boss.pos, REACH)
+
+/** Recibe una cuchillada, si está al alcance. Devuelve lo mismo que hurtBoss. */
+export function strikeBoss(boss, from, yaw) {
+  if (!inStrike(boss, from, yaw)) return null
+  const outcome = hurtBoss(boss, 1)
+  if (outcome) boss.safe = 0.28
+  return outcome
+}
+
+/**
+ * Otro jugador pasa a dirigirlo en una partida en red: lo que estuviera a medias en el aire o
+ * a la carrera se deja, porque solo sabía terminarlo quien lo empezó.
+ */
+export function steadyBoss(boss) {
+  if (!['leap', 'dive', 'rush'].includes(boss.state)) return
+  boss.pos.y = boss.ground.max.y
+  enter(boss, 'rest')
 }

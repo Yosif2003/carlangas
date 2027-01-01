@@ -14,7 +14,10 @@ const MESSAGES = {
   missing: 'Esta sala ya no existe. Escanea otra vez el QR.',
   replaced: 'Otro móvil está usando este mando.',
 }
-const PLAYING = ['ride', 'trick', 'attack', 'jump']
+const PLAYING = ['ride', 'swap', 'trick', 'attack', 'jump']
+// El mando no sabe qué arma lleva su jugador: el botón dice las dos cosas.
+const TRICK = <span>Truco<small>Recargar</small></span>
+const PLAY_LABELS = { ride: 'Moto', swap: 'Arma', trick: TRICK, attack: 'Atacar', jump: 'Saltar' }
 const MENU_LABELS = { jump: 'Elegir', pause: 'Volver' }
 
 // El móvil como mando de un juego que se ve en otra pantalla.
@@ -45,7 +48,7 @@ export default function Phone() {
     <main className={`phone player-${player + 1}`}>
       <TouchPad
         inputRef={input} actions={playing ? PLAYING : ['jump']}
-        labels={playing ? undefined : MENU_LABELS} onChange={send}
+        labels={playing ? PLAY_LABELS : MENU_LABELS} onChange={send}
       />
       <header className="phone-top"><span className="player-name">Jugador {player + 1}</span></header>
       {(message || !started) && (

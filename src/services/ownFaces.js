@@ -1,4 +1,5 @@
-// Caras hechas con una foto propia. Solo se guardan en este navegador: no se envían a nadie.
+// Caras hechas con una foto propia. Se guardan solo en este navegador. En una partida en red
+// viajan a los móviles de quienes la juegan, y de ahí no se guardan (ver look.js).
 const KEY = 'carlangas:own-faces'
 export const MOST_FACES = 12
 export const NAME_LENGTH = 12

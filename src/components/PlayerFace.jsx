@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { getBodySkin, getFace } from '../services/bodySkin'
 
 // El trozo cuadrado de la foto que ocupa la cara, con aire alrededor y sin salirse de ella.
 function frameOf({ eyes: [left, right], hairline, chin }, { width, height }) {
@@ -11,13 +10,11 @@ function frameOf({ eyes: [left, right], hairline, chin }, { width, height }) {
   return [x, y, side, side].map(Math.round).join(' ')
 }
 
-/** La cara que ha elegido cada jugador. Sin foto, la inicial de su personaje. */
-export default function PlayerFace({ player }) {
-  const face = getFace(player)
+/** La cara de un jugador, con el color de su sitio. Sin foto, la inicial de su nombre. */
+export default function PlayerFace({ face, name, seat }) {
   const [size, setSize] = useState(null)
-  const name = face?.label ?? getBodySkin(player).label
   return (
-    <figure className={`duelist player-${player + 1}`}>
+    <figure className={`duelist player-${seat + 1}`}>
       {face ? (
         <>
           <img src={face.photo} alt="" hidden onLoad={({ target }) => setSize({ width: target.naturalWidth, height: target.naturalHeight })} />

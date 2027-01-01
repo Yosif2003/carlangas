@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { usePhones } from '../hooks/usePhones'
-import { connectPhones, ONLINE, phoneLink } from '../services/phones'
+import { connectPhones, phoneLink } from '../services/phones'
+import { ONLINE } from '../services/relayUrl'
 import QrCode from './QrCode'
 
 // QR para que un jugador sin teclas empareje su móvil sin salir de la partida.

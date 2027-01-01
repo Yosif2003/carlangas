@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { ammoGeometry, ammoMaterial } from './ammoBox.js'
 import { tint } from './assembler.js'
 import { BOSSES } from './bosses.js'
 import { createPickups } from './pickups.js'
@@ -106,11 +107,11 @@ const FLAT = ['disc', 'bill']
 const UPRIGHT = ['heart', 'note']
 
 /**
- * Lo que hay suelto por el nivel y lo que vuela: monedas, corazones, flechas, lo que lanza el jefe
- * y sus ondas. shots es lo que devuelve createShots.
+ * Lo que hay suelto por el nivel y lo que vuela: monedas, corazones, munición, flechas, lo que
+ * lanza el jefe y sus ondas. shots es lo que devuelve createShots; armed, si alguien lleva armas.
  */
-export function createScatter(scene, level, shots, reflections) {
-  const pickups = createPickups(level)
+export function createScatter(scene, level, shots, reflections, armed) {
+  const pickups = createPickups(level, armed)
   const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.75, envMap: reflections, emissive: 0x6b4200, emissiveIntensity: 0.55 })
   const red = new THREE.MeshStandardMaterial({ color: 0xef3340, roughness: 0.25, emissive: 0x7a0d14, emissiveIntensity: 0.7 })
   const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 })
@@ -126,6 +127,7 @@ export function createScatter(scene, level, shots, reflections) {
   const loose = [
     { mesh: many(coinGeometry(), metal, of('coin').length), items: of('coin'), spin: 2.6 },
     { mesh: many(heartGeometry(), red, of('heart').length), items: of('heart'), spin: 1.5 },
+    ...(of('ammo').length ? [{ mesh: many(ammoGeometry(), ammoMaterial(reflections), of('ammo').length), items: of('ammo'), spin: 0.8 }] : []),
   ]
   const missile = level.boss && BOSSES[level.boss.id].shot
   const flying = {
@@ -146,7 +148,7 @@ export function createScatter(scene, level, shots, reflections) {
 
   return {
     pickups,
-    /** Esconde monedas y corazones mientras presentan al jefe. */
+    /** Esconde lo que se recoge mientras presentan al jefe. */
     hidePickups(hidden) {
       for (const { mesh } of loose) mesh.visible = !hidden
     },

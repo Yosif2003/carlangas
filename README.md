@@ -1,6 +1,6 @@
 # Carlangas
 
-Juego de plataformas y parkour en 3D y en primera persona, para el navegador. A solas contra el reloj o a pantalla partida entre dos, tres o cuatro, a ver quién llega antes a la bandera. Por el camino hay enanos vikingos, monedas para comprar motos voladoras y, desde el nivel 5, un jefe distinto en cada uno. Con una sola persona también se juega en el móvil, con controles en la pantalla.
+Juego de plataformas y parkour en 3D y en primera persona, para el navegador. A solas contra el reloj o a pantalla partida entre dos, tres o cuatro, a ver quién llega antes a la bandera; y en red, hasta ocho, cada quien en su móvil. Por el camino hay enanos vikingos, monedas para comprar motos voladoras, tres armas que se abren al avanzar y, desde el nivel 5, un jefe distinto en cada uno.
 
 Hecho con React, Vite y three.js. Las texturas, los sonidos y la música se generan por código: en el repositorio no hay archivos de imagen ni de audio.
 
@@ -15,25 +15,38 @@ npm run dev
 
 El juego se abre en <http://localhost:5173>.
 
-## Jugar en la red local, con el móvil como mando
+## Abrirlo en la red local
 
 ```sh
 npm run lan
 ```
 
-Compila el juego y lo sirve en el puerto 4173 (se cambia con la variable `PORT`). Después:
-
-1. Abre <http://localhost:4173> en el ordenador.
-2. Entra en **Mandos > Móvil**. Hay un QR para cada jugador, hasta cuatro.
-3. Escanea cada QR con la cámara de un móvil conectado a la misma Wi-Fi.
+Compila el juego y lo sirve en el puerto 4173 (se cambia con la variable `PORT`). Al arrancar dice la dirección que tienen que abrir los móviles, conectados a la misma Wi-Fi: algo como `http://192.168.1.20:4173`.
 
 Si Windows pregunta, permite a Node.js el acceso a redes privadas. Si el móvil no abre la página, comprueba que la Wi-Fi no aísla los dispositivos entre sí, como hacen muchas redes de invitados.
 
-La sala de los móviles vive en el propio servidor y nada sale de la red local. Cualquiera que esté en ella puede abrir el juego, así que úsalo en una red de confianza.
+Las salas viven en el propio servidor y nada sale de la red local. Cualquiera que esté en ella puede abrir el juego, así que úsalo en una red de confianza.
 
-## Jugar en el móvil
+## Multijugador: cada quien en su móvil
 
-Al abrir el juego en un teléfono y elegir **1 jugador** se juega allí mismo: un dedo mueve, el otro mira y hay botones para saltar, atacar, hacer trucos y subir a la moto. Va mejor en horizontal. Las partidas de dos a cuatro siguen siendo en el ordenador, con los móviles de mando.
+1. Cada persona abre el juego en su móvil (o en un ordenador) y entra en **Multijugador**.
+2. Elige su personaje y su cara, con una foto si quiere.
+3. En la sala aparece sola toda la gente de la misma red, hasta ocho. Cada quien toca **Estoy listo**.
+4. Quien entró primero elige el nivel y pulsa **Empezar**.
+
+Cada pantalla enseña lo que ve su jugador, y los enanos, el jefe y las monedas son los mismos para todos. Gana quien llegue antes a la bandera. Si alguien no aparece en la sala, puede escanear su QR o abrir la dirección que enseña.
+
+- Con la pausa abierta la partida sigue para los demás. Si a alguien se le apaga la pantalla o pierde la Wi-Fi, al volver recupera su sitio.
+- Todos llevan las armas de quien más niveles ha superado, para jugar en igualdad.
+- La cara de cada quien se manda a los móviles de esa partida al empezar. El servidor solo la pasa: no la guarda.
+
+## El móvil como mando
+
+Para jugar de dos a cuatro en la pantalla de un ordenador, entra en **Mandos > Móvil** y escanea el QR de cada jugador. El móvil hace de mando: un dedo mueve, el otro mira y hay botones para lo demás.
+
+## Jugar a solas en el móvil
+
+Al abrir el juego en un teléfono y elegir **1 jugador** se juega allí mismo, con los controles en la pantalla. Va mejor en horizontal.
 
 ## Publicarlo en Render
 
@@ -45,7 +58,7 @@ Crea un **Web Service** (no un *Static Site*: los móviles necesitan el servidor
 | Build Command | `npm install --include=dev && npx vite build` |
 | Start Command | `npm start` |
 
-El puerto lo pone Render. Los QR llevan la dirección pública del servicio, así que los móviles no tienen que estar en la misma Wi-Fi. Las fotos de `src/caras/` no están en el repositorio y por eso tampoco aparecen ahí; cada quien puede añadir la suya desde el juego.
+El puerto lo pone Render. Los QR llevan la dirección pública del servicio, así que los móviles no tienen que estar en la misma Wi-Fi. En **Multijugador** se juntan solos los que salen a Internet por la misma red; los demás entran con el QR de la sala. Las fotos de `src/caras/` no están en el repositorio y por eso tampoco aparecen ahí; cada quien puede añadir la suya desde el juego.
 
 ## Personajes
 
@@ -55,7 +68,7 @@ Para añadir otro basta con una entrada más en `src/services/bodySkin.js`.
 
 ### Tu cara
 
-Después de elegir personaje, el juego pregunta quién eres. Con **+ Tu foto** te tomas una con la cámara o eliges una imagen, tocas los ojos, la boca y la barbilla, y el personaje lleva tu cara. Se pueden ajustar los puntos, el peinado y los colores. La foto se guarda solo en ese navegador: no se sube a ningún sitio. En un ordenador, la cámara solo funciona en `localhost` o con `https`; en un teléfono se abre su cámara de siempre.
+Después de elegir personaje, el juego pregunta quién eres. Con **+ Tu foto** te tomas una con la cámara o eliges una imagen, tocas los ojos, la boca y la barbilla, y el personaje lleva tu cara. Se pueden ajustar los puntos, el peinado y los colores. La foto se guarda solo en ese navegador; en una partida en red, el recorte de la cara llega a los móviles de quienes juegan, y a nadie más. En un ordenador, la cámara solo funciona en `localhost` o con `https`; en un teléfono se abre su cámara de siempre.
 
 También se pueden dejar caras fijas en `src/caras/`, junto a un `caras.json` que dice dónde están los rasgos de cada una; el formato está explicado en `src/services/faces.js`. Esa carpeta no se sube al repositorio.
 
@@ -86,10 +99,25 @@ Se puede entrar en cualquiera desde el principio. Cada uno tiene su música.
 ## Combate
 
 - Cada jugador tiene cinco corazones. Los corazones rojos del camino devuelven uno; sin ninguno, vuelve al último punto de control, donde se recuperan todos.
-- Los enanos del hacha guardan su plataforma y persiguen a quien la pisa. Caen con dos cuchilladas, o con una si los tira al vacío.
+- Los enanos del hacha guardan su plataforma y persiguen a quien la pisa. Caen con dos cuchilladas, con un tiro de la Desert o si los tira al vacío.
 - Los enanos del arco disparan de lejos y caen con una. Una roca por medio para las flechas.
-- Cada jefe se presenta con una escena, que se salta con el botón de salto, y tiene su arena, su música, su grito y sus ataques: persigue, dispara lo suyo (balones, discos, corazones…) y lanza ondas por el suelo que hay que saltar. Mientras posa es cuando mejor se le golpea. Con media vida menos se enfada, y la bandera no cuenta hasta que se rinde. Con más jugadores aguanta más.
-- Las cuchilladas también alcanzan a los demás jugadores.
+- Cada jefe se presenta con una escena, que se salta con el botón de salto (en red, no), y tiene su arena, su música, su grito y sus ataques: persigue, dispara lo suyo (balones, discos, corazones…) y lanza ondas por el suelo que hay que saltar. Mientras posa es cuando mejor se le golpea. Con media vida menos se enfada, y la bandera no cuenta hasta que se rinde. Con más jugadores aguanta más.
+- Las cuchilladas y los disparos también alcanzan a los demás jugadores.
+
+## Armas
+
+El cuchillo va siempre. Las demás se abren al superar niveles y se quedan en el inventario, que se ve abajo durante la partida:
+
+| | Arma | Se abre al superar | Cargador | Para qué va bien |
+| --- | --- | --- | --- | --- |
+| 1 | Cuchillo | | | Golpear de cerca y los trucos |
+| 2 | Desert | 1, Cumbres | 7 | De lejos y de un tiro |
+| 3 | SPAS-12 | 4, Cañón | 8 cartuchos | De cerca: nueve perdigones por disparo |
+| 4 | AK-47 | 7, Estadio | 30 | Ráfagas |
+
+Pasado cada punto de control hay una caja de munición, que vuelve a aparecer al rato. Con el cargador vacío se recarga sola. Trepando o en la moto no se dispara. En **Armas**, en el menú, se ven de cerca y se oyen.
+
+Sus números están en `src/game/weapons.js`.
 
 ## Monedas y motos
 
@@ -106,12 +134,14 @@ Las mejores marcas son solo para quien llega a pie.
 | Correr | W A S D | W A S D | ↑ ↓ | Stick izquierdo |
 | Mirar | Ratón o flechas | Ratón | ← → y O L | Stick derecho |
 | Saltar y trepar | Espacio | Espacio | Enter | ✕ |
-| Atacar | Clic o E | Clic o E | I | □ o R2 |
+| Atacar o disparar | Clic o E | Clic o E | I | □ o R2 |
+| Cambiar de arma | 1 a 4, rueda o C | 1 a 4, rueda o C | K | R1 |
 | Truco de cuchillo | F | F | P | △ |
+| Recargar | R | R | P | △ |
 | Moto: subir o bajar | Q | Q | U | ○ o L2 |
 | Pausa | Esc | Esc | Esc | Options |
 
-En un teléfono, los botones salen en la pantalla.
+En un teléfono, los botones salen en la pantalla y las armas se sacan tocándolas en el inventario.
 
 Los jugadores 3 y 4 no tienen teclas: juegan con un móvil o con un DualSense. Los primeros mandos que se conectan son los suyos.
 
@@ -134,8 +164,8 @@ Son caricaturas amistosas hechas por código, sin fotos, escudos ni grabaciones 
 
 ## Carpetas
 
-- `server/`: servidor de la red local y salas que unen el juego con los móviles.
-- `src/game/`: motor, física, niveles, paisaje, personajes, enanos, jefes, motos, combate, manos y cuchillo.
+- `server/`: servidor de la red local, sala del multijugador (`lobby.js`) y salas que unen el juego con los móviles que hacen de mando (`relay.js`).
+- `src/game/`: motor, física, niveles, paisaje, personajes, enanos, jefes, motos, combate, manos, cuchillo y armas. Lo que pasa en una partida en red está en `battle.js`, `netplay.js` y `ghost.js`.
 - `src/phone/`: el mando que se abre en el móvil.
 - `src/services/`: sonido, música, mandos, aspecto de los personajes y datos guardados, como las monedas.
 - `src/screens/` y `src/components/`: menús y pantallas.

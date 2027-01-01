@@ -2,6 +2,7 @@ import { inputsOf, readPad, vibrate } from '../services/gamepad.js'
 import { createPhoneReader } from '../services/phoneInput.js'
 import { getPhoneInput, getPhones, phoneSlots, subscribePhones, vibratePhone } from '../services/phones.js'
 import { getTouchInput, TOUCH } from '../services/touch.js'
+import { SLOTS } from './weapons.js'
 
 const MOUSE_SPEED = 0.0024
 const KEY_TURN = 2.6 // radianes por segundo
@@ -13,20 +14,23 @@ const PHONE_TURN = 0.0065 // radianes por píxel arrastrado
 // Windows y el navegador tienen atajos con ellas.
 const SOLO = {
   forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'], jump: ['Space'],
-  attack: ['KeyE'], trick: ['KeyF'], ride: ['KeyQ'],
+  attack: ['KeyE'], trick: ['KeyF', 'KeyR'], ride: ['KeyQ'], swap: ['KeyC'],
   turnLeft: ['ArrowLeft'], turnRight: ['ArrowRight'], lookUp: ['ArrowUp'], lookDown: ['ArrowDown'],
 }
 const FIRST = { ...SOLO, turnLeft: [], turnRight: [], lookUp: [], lookDown: [] }
 const SECOND = {
   forward: ['ArrowUp'], back: ['ArrowDown'], left: [], right: [], jump: ['Enter', 'Numpad0', 'NumpadEnter'],
-  attack: ['KeyI'], trick: ['KeyP'], ride: ['KeyU'],
+  attack: ['KeyI'], trick: ['KeyP'], ride: ['KeyU'], swap: ['KeyK'],
   turnLeft: ['ArrowLeft'], turnRight: ['ArrowRight'], lookUp: ['KeyO'], lookDown: ['KeyL'],
 }
 // El tercero y el cuarto juegan con el móvil o con un mando.
 const KEYLESS = Object.fromEntries(Object.keys(SOLO).map((name) => [name, []]))
-const ACTIONS = ['jump', 'attack', 'trick', 'ride']
+const ACTIONS = ['jump', 'attack', 'trick', 'ride', 'swap']
+// El jugador 1 saca cada arma con su número.
+const DIGITS = Object.fromEntries(SLOTS.flatMap((id, i) => [[`Digit${i + 1}`, id], [`Numpad${i + 1}`, id]]))
+const WHEEL_WAIT = 180 // ms entre un arma y la siguiente al girar la rueda
 const PAD_ACTIONS = {
-  jump: ['cross'], attack: ['square', 'r2', 'r1'], trick: ['triangle', 'l1'], ride: ['circle', 'l2'], pause: ['options'],
+  jump: ['cross'], attack: ['square', 'r2'], trick: ['triangle', 'l1'], ride: ['circle', 'l2'], swap: ['r1', 'left', 'right'], pause: ['options'],
 }
 
 /** Junta teclado, ratón, mandos, móviles y la propia pantalla táctil en una sola entrada por jugador. */
@@ -41,6 +45,8 @@ export function createControls({ canvas, players, isPlaying, onPause, signal }) 
   const screen = createPhoneReader()
   const on = (target, name, handler) => target.addEventListener(name, handler, { signal })
   const locked = () => document.pointerLockElement === canvas
+  let clicking = false
+  let wheeled = 0
 
   function snapshotPads() {
     padBefore.clear()
@@ -51,6 +57,7 @@ export function createControls({ canvas, players, isPlaying, onPause, signal }) 
 
   function clear() {
     held.clear()
+    clicking = false
     mouse.x = mouse.y = 0
     pressed.forEach((set) => set.clear())
     // Lo que ya estuviera pulsado en el mando no cuenta como una pulsación nueva.
@@ -62,6 +69,7 @@ export function createControls({ canvas, players, isPlaying, onPause, signal }) 
   on(window, 'keydown', (event) => {
     if (!isPlaying()) return
     if (event.code === 'Escape') onPause()
+    if (DIGITS[event.code] && !event.repeat) pressed[0].add(`slot:${DIGITS[event.code]}`)
     layouts.forEach((layout, player) => {
       if (!Object.values(layout).some((codes) => codes.includes(event.code))) return
       event.preventDefault()
@@ -88,7 +96,15 @@ export function createControls({ canvas, players, isPlaying, onPause, signal }) 
     mouse.y += event.movementY
   })
   on(canvas, 'mousedown', (event) => {
-    if (isPlaying() && locked() && event.button === 0) pressed[0].add('attack')
+    if (!isPlaying() || !locked() || event.button !== 0) return
+    pressed[0].add('attack')
+    clicking = true
+  })
+  on(window, 'mouseup', () => { clicking = false })
+  on(canvas, 'wheel', () => {
+    if (!isPlaying() || performance.now() - wheeled < WHEEL_WAIT) return
+    wheeled = performance.now()
+    pressed[0].add('swap')
   })
 
   return {
@@ -103,6 +119,7 @@ export function createControls({ canvas, players, isPlaying, onPause, signal }) 
         turn: 0,
         tilt: 0,
         jump: down('jump'),
+        fire: down('attack') || (player === 0 && clicking),
         pressed: new Set(pressed[player]),
       }
       pressed[player].clear()
@@ -127,6 +144,7 @@ export function createControls({ canvas, players, isPlaying, onPause, signal }) 
         input.turn -= now.right.x * Math.abs(now.right.x) * STICK_TURN.x * dt
         input.tilt += now.right.y * Math.abs(now.right.y) * STICK_TURN.y * dt
         input.jump ||= now.buttons.cross
+        input.fire ||= PAD_ACTIONS.attack.some((name) => now.buttons[name])
         for (const [action, buttons] of Object.entries(PAD_ACTIONS)) {
           if (buttons.some((name) => now.buttons[name] && !before.buttons[name])) input.pressed.add(action)
         }
@@ -142,6 +160,7 @@ export function createControls({ canvas, players, isPlaying, onPause, signal }) 
         input.turn -= phone.lookX * PHONE_TURN
         input.tilt += phone.lookY * PHONE_TURN
         input.jump ||= phone.held
+        input.fire ||= phone.fire
         for (const action of phone.pressed) input.pressed.add(action)
       }
 

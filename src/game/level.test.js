@@ -106,13 +106,23 @@ for (const level of LEVELS) {
   })
 
   test(`${name}: los puntos de control están sobre suelo firme`, () => {
-    // A solas y, con más, cada uno en su sitio.
-    const starts = checkpoints.flatMap((point) => [2, 3, 4].flatMap((players) =>
+    // A solas y, con más, cada uno en su sitio: hasta ocho, en red.
+    const starts = checkpoints.flatMap((point) => [2, 3, 4, 6, 8].flatMap((players) =>
       Array.from({ length: players }, (_, player) => startOf(point, player, players))))
     for (const point of [...starts, goal]) {
       const p = createPlayer(point)
       for (let i = 0; i < 60; i++) step(p, idle, boxes, DT)
       assert.ok(p.grounded && Math.abs(p.pos.y - point.y) < 0.01)
+    }
+  })
+
+  test(`${name}: hay munición pasado cada punto de control, y se alcanza`, () => {
+    assert.ok(level.ammo.length >= checkpoints.length - 1)
+    for (const spot of level.ammo) {
+      const p = createPlayer(spot)
+      for (let i = 0; i < 60; i++) step(p, idle, boxes, DT)
+      assert.ok(p.grounded && Math.abs(p.pos.y - spot.y) < 0.01, JSON.stringify(spot))
+      assert.ok(touches(p.pos, { ...spot, y: spot.y + 0.5 }))
     }
   })
 

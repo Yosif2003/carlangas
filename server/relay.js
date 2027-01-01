@@ -3,7 +3,7 @@
 // en el móvil llega aquí y se reenvía al juego.
 import { randomInt } from 'node:crypto'
 import { networkInterfaces } from 'node:os'
-import { WebSocketServer } from 'ws'
+import { isLoopback, listenOn, parse, send } from './sockets.js'
 
 export const RELAY_PATH = '/ws/mando'
 // Motivos de cierre que el móvil sabe explicar.
@@ -14,10 +14,10 @@ const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // sin letras que se confundan
 const CODE = new RegExp(`^[${LETTERS}]{6}$`)
 const MAX_ROOMS = 50
 const KEEP_ROOM = 5 * 60_000 // ms que una sala espera a que el juego vuelva
-const PING = 4000
 const VIRTUAL = /vethernet|virtual|vmware|vbox|wsl|docker|hyper-v|tailscale|zerotier|vpn/i
 
-const newCode = () => Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('')
+/** Código al azar para una sala. */
+export const newCode = (length = 6) => Array.from({ length }, () => LETTERS[randomInt(LETTERS.length)]).join('')
 
 /** Direcciones de este equipo en la red local. Las de adaptadores virtuales van al final. */
 export function lanAddresses(interfaces = networkInterfaces()) {
@@ -28,24 +28,9 @@ export function lanAddresses(interfaces = networkInterfaces()) {
     .map(({ address }) => address)
 }
 
-const isLoopback = (address) => address === '::1' || address?.startsWith('127.')
-
-function parse(data) {
-  try {
-    return JSON.parse(data)
-  } catch {
-    return null
-  }
-}
-
 /** Añade las salas de mandos a un servidor HTTP que ya existe. */
 export function attachRelay(httpServer) {
-  const server = new WebSocketServer({ noServer: true, maxPayload: 512 })
   const rooms = new Map()
-
-  const send = (socket, message) => {
-    if (socket?.readyState === 1) socket.send(JSON.stringify(message))
-  }
 
   function openRoom(wanted) {
     const room = rooms.get(wanted)
@@ -122,42 +107,12 @@ export function attachRelay(httpServer) {
     })
   }
 
-  // Un móvil que se apaga o pierde la Wi-Fi no avisa: se descubre preguntando.
-  const pulse = setInterval(() => {
-    for (const socket of server.clients) {
-      if (socket.alive === false) {
-        socket.terminate()
-        continue
-      }
-      socket.alive = false
-      socket.ping()
-    }
-  }, PING)
-  pulse.unref()
-
-  function onUpgrade(request, socket, head) {
-    const url = new URL(request.url, 'http://local')
-    if (url.pathname !== RELAY_PATH) return
-    // Solo entran páginas servidas por este mismo servidor.
-    const { origin, host } = request.headers
-    if (!origin || !URL.canParse(origin) || new URL(origin).host !== host) {
-      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
-      return
-    }
-    server.handleUpgrade(request, socket, head, (client) => {
-      client.on('pong', () => { client.alive = true })
-      client.on('error', () => client.terminate())
-      const code = url.searchParams.get('sala') ?? ''
-      if (url.searchParams.get('rol') === 'juego') joinAsGame(client, code)
-      else joinAsPhone(client, code, Math.max(['1', '2', '3', '4'].indexOf(url.searchParams.get('jugador')), 0))
-    })
-  }
-
-  httpServer.on('upgrade', onUpgrade)
+  listenOn(httpServer, RELAY_PATH, 512, (client, request, url) => {
+    const code = url.searchParams.get('sala') ?? ''
+    if (url.searchParams.get('rol') === 'juego') joinAsGame(client, code)
+    else joinAsPhone(client, code, Math.max(['1', '2', '3', '4'].indexOf(url.searchParams.get('jugador')), 0))
+  })
   httpServer.on('close', () => {
-    clearInterval(pulse)
     for (const { expiry } of rooms.values()) clearTimeout(expiry)
-    for (const client of server.clients) client.terminate()
-    server.close()
   })
 }

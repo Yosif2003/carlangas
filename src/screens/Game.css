@@ -28,7 +28,7 @@
 }
 
 .game-hint {
-  bottom: 1.5rem;
+  bottom: 4.9rem;
   left: 50%;
   width: max-content;
   max-width: calc(100% - 2rem);
@@ -78,7 +78,8 @@
 .hud-trio .hud-player { position: relative; inset: auto; }
 .hud-trio .corner { top: 0.75rem; left: 0.75rem; right: auto; }
 .hud-trio .race { justify-content: space-between; }
-.hud-trio .game-hint { bottom: 0.75rem; font-size: 1rem; }
+.hud-duo .game-hint { bottom: 4rem; }
+.hud-trio .game-hint { bottom: 3.4rem; font-size: 1rem; }
 .hud-trio .player-1 { border-right: 2px solid var(--night); border-bottom: 2px solid var(--night); }
 .hud-trio .player-2 { border-left: 2px solid var(--night); border-bottom: 2px solid var(--night); }
 .hud-trio .hud-player.player-3 { border-right: 2px solid var(--night); border-top: 2px solid var(--night); }
@@ -100,7 +101,6 @@
   transform: translate(-50%, -50%);
 }
 .hud-quad .race { padding-block: 0.15em; }
-.hud-quad .game-hint { bottom: 1rem; }
 .hud-quad .player-3 .corner, .hud-quad .player-4 .corner { top: 1rem; }
 
 .board { display: grid; align-content: center; gap: 1rem; padding: 1.5rem clamp(1rem, 4vw, 4rem); background: var(--night); }
@@ -151,3 +151,23 @@ progress::-moz-progress-bar { background: var(--player); }
   .game-touch .act-trick { right: 8vmin; bottom: 67vmin; }
   .game-touch .act-ride { right: 8vmin; bottom: 89vmin; }
 }
+
+/* Partida en red: cuenta atrás, avisos y clasificación */
+.countdown {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  font: 400 clamp(5rem, 24vmin, 11rem)/1 'Bungee', sans-serif;
+  color: var(--mustard);
+  text-shadow: 0.05em 0.05em var(--night);
+  transform: translate(-50%, -50%);
+  animation: count 0.9s ease-out both;
+  pointer-events: none;
+}
+@keyframes count { from { opacity: 0; scale: 1.6; } 25% { opacity: 1; scale: 1; } 80% { opacity: 1; } to { opacity: 0.4; } }
+.net-notice { position: absolute; top: 30%; left: 50%; z-index: 2; width: max-content; max-width: 90%; padding: 0.3em 0.8em; background: var(--night); transform: translateX(-50%); pointer-events: none; }
+.podium { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; counter-reset: place; }
+.podium li { display: flex; gap: 0.75rem; align-items: center; padding: 0.15rem 0.75rem; background: var(--sky); counter-increment: place; }
+.podium li::before { content: counter(place); font-family: 'Bungee', sans-serif; color: var(--mustard); }
+.podium li > :last-child { margin-left: auto; }
+.unlocked { color: var(--mustard) !important; }

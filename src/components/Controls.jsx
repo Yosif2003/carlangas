@@ -48,7 +48,7 @@ const Keys = ({ rows }) => (
 const Devices = ({ names }) => names.length > 0 && <p className="devices">{names.join(' y ')}</p>
 
 // Chuleta de controles antes de jugar y en la pausa.
-export default function Controls({ players, bike }) {
+export default function Controls({ players, bike, armed }) {
   const pads = usePads()
   const { connected } = usePhones()
   const devicesOf = (player) => [
@@ -56,13 +56,18 @@ export default function Controls({ players, bike }) {
     ...phoneSlots(player, players).filter((slot) => connected[slot]).map(() => 'Móvil'),
   ].map((name) => `${name} conectado`)
 
-  // La moto solo aparece cuando ya se ha comprado alguna.
-  const withBike = (rows, key) => (bike ? [...rows, [[key], 'moto: subir o bajar']] : rows)
+  // La moto y las armas solo aparecen cuando ya se tienen.
+  const withExtras = (rows, key, swap, reload) => [
+    ...rows,
+    ...(armed ? [[swap, 'cambiar de arma'], [[reload], 'recargar']] : []),
+    ...(bike ? [[[key], 'moto: subir o bajar']] : []),
+  ]
 
   if (TOUCH) {
     return (
       <>
         <p>Con el pulgar izquierdo corres; arrastrando el derecho, miras. Para trepar, salta contra la pared sin dejar de avanzar.</p>
+        {armed && <p>Toca un arma del inventario para sacarla: arrastrando apuntas, y el botón de Truco pasa a recargar.</p>}
         {bike && <p>En la moto, mantén Saltar para subir y avanza hacia donde miras. El depósito se llena en el suelo.</p>}
         <p className="upright">Gira el móvil: en horizontal se ve mucho mejor.</p>
         <Devices names={devicesOf(0)} />
@@ -72,7 +77,7 @@ export default function Controls({ players, bike }) {
   if (players === 1) {
     return (
       <>
-        <Keys rows={withBike(SOLO, 'Q')} />
+        <Keys rows={withExtras(SOLO, 'Q', ['1 – 4', 'Rueda'], 'R')} />
         {bike && <p>En la moto, mantén <kbd>Espacio</kbd> para subir y avanza hacia donde miras. El depósito se llena en el suelo.</p>}
         <Devices names={devicesOf(0)} />
       </>
@@ -84,7 +89,7 @@ export default function Controls({ players, bike }) {
         {DUO.map((rows, i) => (
           <section key={i} className={`player-${i + 1}`}>
             <h2 className="player-name">Jugador {i + 1}</h2>
-            <Keys rows={withBike(rows, 'QU'[i])} />
+            <Keys rows={withExtras(rows, 'QU'[i], [['1 – 4', 'C'], ['K']][i], 'RP'[i])} />
             <Devices names={devicesOf(i)} />
           </section>
         ))}

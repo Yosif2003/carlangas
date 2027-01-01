@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { fuse } from './assembler.js'
+import { createGunRig } from './gunRig.js'
 import { createHand, createHandMaterials, createSleeveMaterials } from './hand.js'
 import { createKnife } from './knife.js'
 import { RUN_SPEED } from './physics.js'
@@ -8,11 +9,14 @@ import { sample, TRICKS } from './tricks.js'
 const IDLE_FLOURISH = 4 // segundos parado hasta que juega solo con el cuchillo
 const FOV = 58
 const GRIP = { y: -1.256, z: -0.035 } // dónde va la moto para que el manillar caiga en las manos
+const TRIGGER = 0.62 // cuánto se dobla el índice sobre el gatillo
+const HANDGUARD = 0.95 // y los dedos de la izquierda al sujetar un arma larga
+const STILL = { x: 0, y: 0, z: 0, tilt: 0, turn: 0, roll: 0 }
 const WIDE = 1.25 // con menos anchura que esta se aleja la vista para que quepan las manos
 
 // Manos en primera persona: tienen su propia escena y cámara.
 // Con `calm` el cuchillo no se mueve solo.
-export function createHands({ skin, body, team, reflections, calm, bike }) {
+export function createHands({ skin, body, team, reflections, calm, bike, weapons = [] }) {
   const scene = new THREE.Scene()
   scene.environment = reflections
   scene.environmentIntensity = 0.55
@@ -36,6 +40,7 @@ export function createHands({ skin, body, team, reflections, calm, bike }) {
   })
   const knife = createKnife()
   scene.add(knife.group)
+  const rig = createGunRig({ weapons, reflections, hand: hands[1].group, scene })
   if (bike) {
     bike.group.visible = false
     scene.add(bike.group)
@@ -49,6 +54,7 @@ export function createHands({ skin, body, team, reflections, calm, bike }) {
   let dipSpeed = 0
   let look = null
   let still = 0
+  let away = false // trepando o en la moto no se ven las armas
   const sway = { x: 0, y: 0 }
 
   function basePose({ climb, grounded, vel, riding }, side) {
@@ -78,7 +84,10 @@ export function createHands({ skin, body, team, reflections, calm, bike }) {
     }
   }
 
+  const armed = () => Boolean(rig.held) && !away
+
   function targetPose(player, side) {
+    if (side > 0 && armed()) return rig.pose(player, { phase, stride, breath })
     const pose = basePose(player, side)
     // La izquierda empuña el cuchillo: puño cerrado, pulgar arriba y filo al frente.
     if (side < 0) Object.assign(pose, { roll: player.climb ? 0.5 : player.riding ? 0.35 : 1.05, curl: 1.28 })
@@ -93,12 +102,18 @@ export function createHands({ skin, body, team, reflections, calm, bike }) {
     return pose
   }
 
-  function place() {
+  function place(dt = 0) {
     for (const { group, side, state, curl } of hands) {
-      group.position.set(side * state.x + sway.x, state.y + sway.y + dip * 0.9, state.z)
-      group.rotation.set(state.tilt, side * state.turn, side * -state.roll, 'YXZ')
-      curl(state.curl)
+      const held = side > 0 && armed()
+      const extra = held ? rig.offset() : STILL
+      group.position.set(side * (state.x + extra.x) + sway.x, state.y + extra.y + sway.y + dip * 0.9, state.z + extra.z)
+      group.rotation.set(state.tilt + extra.tilt, side * (state.turn + extra.turn), side * -(state.roll + extra.roll), 'YXZ')
+      if (held) curl(state.curl, TRIGGER)
+      else curl(side < 0 ? state.curl + (HANDGUARD - state.curl) * rig.grip : state.curl)
     }
+    rig.settle(hands[0].group, dt)
+    // La mano que sujeta un arma larga no puede llevar también el cuchillo.
+    knife.group.visible = rig.grip < 0.5
     knife.attach(hands)
     if (bike) {
       // El manillar queda justo bajo los puños.
@@ -118,7 +133,15 @@ export function createHands({ skin, body, team, reflections, calm, bike }) {
     camera,
     attack: () => play(knife.attack()),
     flourish: () => play(knife.flourish()),
-    trick: (name) => play(knife.start(name) ? name : null),
+    trick: (name) => play(!armed() && knife.start(name) ? name : null),
+    /** Cambia lo que lleva en la mano derecha; con el cuchillo, nada. */
+    hold(id) {
+      knife.cancel()
+      rig.hold(id)
+    },
+    /** last: era la última bala del cargador. */
+    shoot: (last) => rig.shoot(last),
+    reload: (weapon) => rig.reload(weapon),
     /** Saca el cuchillo al empezar. */
     draw() {
       knife.cancel()
@@ -166,7 +189,9 @@ export function createHands({ skin, body, team, reflections, calm, bike }) {
         bike.update(player, dt)
       }
 
-      still = player.grounded && speed < 0.5 && !player.riding ? still + dt : 0
+      away = Boolean(player.climb || player.riding)
+      rig.update(dt, away)
+      still = player.grounded && speed < 0.5 && !player.riding && !armed() ? still + dt : 0
       if (still > IDLE_FLOURISH && !calm) {
         still = 0
         knife.flourish()
@@ -178,7 +203,7 @@ export function createHands({ skin, body, team, reflections, calm, bike }) {
         const target = targetPose(player, side)
         for (const key in state) state[key] += (target[key] - state[key]) * blend
       }
-      place()
+      place(dt)
     },
   }
 }

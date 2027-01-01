@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Menu from '../components/Menu'
-import { createBikeShow } from '../game/bikeShow'
+import { createBikeShow } from '../game/stand'
 import { useEscape } from '../hooks/useEscape'
 import { BIKES, buyBike, chooseBike, getBike, getCoins, getOwned } from '../services/garage'
 import { playBack, playGameSound, playSelect } from '../services/sound'

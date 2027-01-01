@@ -2,7 +2,11 @@ import { useEffect, useRef } from 'react'
 import './TouchPad.css'
 
 const REACH = 56 // píxeles que recorre la palanca
-const LABELS = { ride: 'Moto', trick: 'Truco', attack: 'Atacar', jump: 'Saltar' }
+// Con un arma en la mano, dos botones sirven para otra cosa (ver Hud.css).
+const either = (knife, gun) => <><span className="if-knife">{knife}</span><span className="if-gun">{gun}</span></>
+const LABELS = { ride: 'Moto', trick: either('Truco', 'Recargar'), swap: 'Arma', attack: either('Atacar', 'Disparar'), jump: 'Saltar' }
+// Estos también cuentan mientras se mantienen: saltar más alto o disparar a ráfagas.
+const HOLD = { jump: 'held', attack: 'fire' }
 
 /**
  * Controles para los dedos: palanca a la izquierda; a la derecha, mirar arrastrando y los
@@ -30,7 +34,7 @@ export default function TouchPad({ inputRef, actions, labels = LABELS, onChange 
       stickTouch.current = null
       lookTouches.current.clear()
       moveKnob(0, 0)
-      change({ x: 0, y: 0, held: false }, true)
+      change({ x: 0, y: 0, held: false, fire: false }, true)
     }
   })
   useEffect(() => {
@@ -83,11 +87,11 @@ export default function TouchPad({ inputRef, actions, labels = LABELS, onChange 
     onPointerDown() {
       const { counts } = inputRef.current
       navigator.vibrate?.(12)
-      change({ counts: { ...counts, [action]: counts[action] + 1 }, ...(action === 'jump' && { held: true }) })
+      change({ counts: { ...counts, [action]: counts[action] + 1 }, ...(HOLD[action] && { [HOLD[action]]: true }) })
     },
-    ...(action === 'jump' && {
-      onPointerUp: () => change({ held: false }),
-      onPointerCancel: () => change({ held: false }),
+    ...(HOLD[action] && {
+      onPointerUp: () => change({ [HOLD[action]]: false }),
+      onPointerCancel: () => change({ [HOLD[action]]: false }),
     }),
   })
 

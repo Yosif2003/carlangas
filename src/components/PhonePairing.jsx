@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { usePhones } from '../hooks/usePhones'
-import { connectPhones, ONLINE, phoneLink } from '../services/phones'
+import { connectPhones, phoneLink } from '../services/phones'
+import { ONLINE } from '../services/relayUrl'
 import QrCode from './QrCode'
 
 const COMMAND = 'npm run lan'

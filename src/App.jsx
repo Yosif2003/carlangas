@@ -12,13 +12,20 @@ import './App.css'
 
 // El 3D pesa bastante: se descarga solo al pulsar Jugar.
 const Game = lazy(() => import('./screens/Game'))
+const Lan = lazy(() => import('./screens/Lan'))
 const Garage = lazy(() => import('./screens/Garage'))
+const Armory = lazy(() => import('./screens/Armory'))
 
-const SCREENS = { solo: Game, duo: Game, trio: Game, quad: Game, garage: Garage, pads: Pads, options: Options, credits: Credits }
+const SCREENS = {
+  solo: Game, duo: Game, trio: Game, quad: Game, lan: Lan, garage: Garage, armory: Armory, pads: Pads, options: Options, credits: Credits,
+}
 const PLAYERS = { solo: 1, duo: 2, trio: 3, quad: 4 }
 
+// El QR de una sala abre el juego directamente en ella.
+const invited = new URLSearchParams(window.location.search).has('sala')
+
 export default function App() {
-  const [screen, setScreen] = useState('menu')
+  const [screen, setScreen] = useState(invited ? 'lan' : 'menu')
   const [lastItem, setLastItem] = useState('solo')
 
   useEffect(() => {

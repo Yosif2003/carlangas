@@ -127,6 +127,46 @@ export const box = (width, height, depth, { round = 0.006, tile = 0.25 } = {}) =
   tile, { x: 0, y: 0, z: 0 },
 )
 
+/**
+ * Silueta vista de lado, recortada en una plancha de `width` metros con los cantos matados.
+ * points: [[adelante, arriba], …] en metros; holes, los huecos, igual. Un punto con cuatro
+ * números es una curva: los dos primeros son su punto de control.
+ */
+export function slab(points, width, { bevel = 0.0015, holes = [], tile = 0.12, x = 0 } = {}) {
+  const trace = (path, [first, ...rest]) => {
+    path.moveTo(...first.slice(-2))
+    for (const point of rest) path[point.length === 4 ? 'quadraticCurveTo' : 'lineTo'](...point)
+    path.closePath()
+    return path
+  }
+  const shape = trace(new THREE.Shape(), points)
+  shape.holes = holes.map((hole) => trace(new THREE.Path(), hole))
+  const depth = Math.max(width - bevel * 2, 0.0005)
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 10,
+  }).translate(0, 0, -depth / 2).rotateY(Math.PI / 2).translate(x, 0, 0)
+  return textureInMeters(geometry, tile, { x: 0, y: 0, z: 0 }, 'z')
+}
+
+/** Perfil visto de frente, [[x, arriba], …], estirado a lo largo del cañón de `from` a `to` metros. */
+export function bar(points, from, to, { bevel = 0.001, holes = [], tile = 0.12 } = {}) {
+  const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)))
+  shape.holes = holes.map((hole) => new THREE.Path(hole.map(([x, y]) => new THREE.Vector2(x, y))))
+  const depth = Math.max(to - from - bevel * 2, 0.0005)
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2,
+  }).translate(0, 0, -to + bevel)
+  return textureInMeters(geometry, tile, { x: 0, y: 0, z: 0 }, 'z')
+}
+
+/** Cilindro a lo largo del cañón: de `from` a `to` metros hacia delante, a una altura. */
+export const tube = (from, to, radius, height, { end = radius, x = 0, sides = 20, tile = 0.12 } = {}) => {
+  const geometry = new THREE.CylinderGeometry(end, radius, to - from, sides).rotateX(-Math.PI / 2).translate(x, height, -(from + to) / 2)
+  const { uv } = geometry.attributes
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getY(i) * (to - from)) / tile, uv.getX(i) * 0.6)
+  return geometry
+}
+
 /** Placa vertical curvada, como la de un chaleco: los lados se van hacia +z. */
 export function panel(width, height, depth, { bend = 0, tile = 0.25, power = 6 } = {}) {
   const [rx, rz, top] = [width / 2, depth / 2, height / 2]

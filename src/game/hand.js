@@ -144,12 +144,13 @@ export function createHand(side, materials) {
   return {
     side,
     group,
-    /** Dobla los dedos: 0 abiertos, 1,4 puño. */
-    curl(amount) {
+    /** Dobla los dedos: 0 abiertos, 1,4 puño. index: el índice, si va distinto. */
+    curl(amount, index = amount) {
       fingers.forEach(({ base, middle, tip }, i) => {
-        base.rotation.x = -amount * (0.84 + i * 0.05)
-        middle.rotation.x = -amount * 1.05
-        tip.rotation.x = -amount * 0.6
+        const bend = i ? amount : index
+        base.rotation.x = -bend * (0.84 + i * 0.05)
+        middle.rotation.x = -bend * 1.05
+        tip.rotation.x = -bend * 0.6
       })
       thumb.rotation.set(-amount * 0.42, side * (0.78 - amount * 0.28), 0)
       thumbTip.rotation.set(-amount * 0.25, -side * amount * 0.35, 0)

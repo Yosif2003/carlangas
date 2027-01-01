@@ -243,6 +243,31 @@ const PAINT = {
     const wear = layers(u, v, 4, 4, 3, 164)
     return gray(0.72 + grain * 0.1 + wear * 0.16 + scratch * 0.12, grain * 0.7 - scratch * 0.3 + 0.2)
   },
+  // Acero pavonado: casi negro, con el brillo gastado en vetas finas y algún roce.
+  gunmetal(u, v) {
+    const grain = noise(u, v, 110, 110, 200)
+    const streak = noise(u, v, 4, 90, 201)
+    const wear = layers(u, v, 5, 5, 4, 202)
+    const scratch = Math.max(1 - Math.abs(layers(u, v, 2, 26, 3, 206) - 0.5) * 60, 0)
+    const shade = 0.62 + grain * 0.1 + streak * 0.12 + Math.max(wear - 0.55, 0) * 0.7 + scratch * 0.25
+    return [shade, shade, shade + 0.02, grain * 0.5 + streak * 0.3 + scratch * 0.3]
+  },
+  // Picado en rombos, para que una empuñadura no resbale.
+  checker(u, v) {
+    const [a, b] = [wrap((u + v) * 24), wrap((u - v) * 24)]
+    const ridge = Math.min(Math.min(a, 1 - a), Math.min(b, 1 - b)) * 2
+    const wear = layers(u, v, 4, 4, 3, 210)
+    return gray(0.5 + Math.min(ridge * 1.6, 1) * 0.34 + wear * 0.16, Math.min(ridge * 1.5, 1))
+  },
+  // Madera barnizada en capas, como la de un fusil viejo. La veta va a lo largo de u.
+  ply(u, v) {
+    const bend = layers(u, v, 2, 6, 3, 220)
+    const layer = wave(v * 9 + bend * 1.3)
+    const fiber = noise(u, v, 6, 128, 224)
+    const mark = Math.max(1 - Math.abs(layers(u, v, 4, 9, 3, 226) - 0.5) * 40, 0)
+    const shade = 0.62 + layer * 0.12 + fiber * 0.24 - mark * 0.12
+    return [shade + 0.06, shade - 0.01, shade - 0.07, layer * 0.25 + fiber * 0.55 - mark * 0.3 + 0.2]
+  },
   // Mechones a lo largo de v.
   hair(u, v) {
     const bend = noise(u, v, 6, 3, 170) * 0.05

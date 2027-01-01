@@ -1,17 +1,9 @@
 // Móviles que hacen de mando, vistos desde el juego.
 import { decodeInput } from './phoneInput.js'
-import { PHONE_PATH, relayUrl } from './relayUrl.js'
+import { linksFrom, PHONE_PATH, relayUrl } from './relayUrl.js'
 
 const KEY = 'carlangas:sala'
 const RETRY = 2000
-
-// En localhost hay que buscar por qué dirección entran los móviles. Con cualquier otra, como
-// la de un servidor en internet, sirve la misma que ya está abierta aquí.
-const LOOPBACK = /^(localhost|127\.|\[::1\]|.*\.localhost$)/
-const { hostname, protocol, origin } = window.location
-const shared = !LOOPBACK.test(hostname)
-/** ¿Se juega desde internet? Entonces los móviles no necesitan la misma Wi-Fi. */
-export const ONLINE = shared && protocol === 'https:'
 
 // status: 'off', 'connecting', 'ready' o 'unavailable' (este servidor no admite móviles).
 // addresses: por dónde pueden entrar los móviles, como http://192.168.1.20:4173.
@@ -47,16 +39,13 @@ const send = (message) => {
 
 function receive(message) {
   if (message.type === 'room') {
-    const { code, port, addresses, phones } = message
+    const { code, phones } = message
     try {
       sessionStorage.setItem(KEY, code)
     } catch {
       // Sin almacenamiento, al recargar habrá que escanear otra vez.
     }
-    update({
-      status: 'ready', code, connected: phones,
-      addresses: shared ? [origin] : addresses.map((address) => `http://${address}:${port}`),
-    })
+    update({ status: 'ready', code, connected: phones, addresses: linksFrom(message) })
     send({ type: 'playing', value: playing })
   } else if (message.type === 'join') setConnected(message.player, true)
   else if (message.type === 'leave') setConnected(message.player, false)
