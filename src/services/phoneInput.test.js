@@ -4,7 +4,7 @@ import { createPhoneReader, decodeInput, encodeInput } from './phoneInput.js'
 
 const input = (changes = {}) => ({
   x: 0, y: 0, lookX: 0, lookY: 0, held: false, ...changes,
-  counts: { jump: 0, attack: 0, trick: 0, pause: 0, ...changes.counts },
+  counts: { jump: 0, attack: 0, trick: 0, pause: 0, ride: 0, ...changes.counts },
 })
 
 test('lo que envía el móvil llega igual', () => {
@@ -13,10 +13,10 @@ test('lo que envía el móvil llega igual', () => {
 })
 
 test('descarta mensajes que no son de un mando', () => {
-  for (const data of [null, {}, [], [1, 2], ['a', 0, 0, 0, 0, 0, 0, 0, 0], [null, 0, 0, 0, 0, 0, 0, 0, 0]]) {
+  for (const data of [null, {}, [], [1, 2], ['a', 0, 0, 0, 0, 0, 0, 0, 0, 0], [null, 0, 0, 0, 0, 0, 0, 0, 0, 0]]) {
     assert.equal(decodeInput(data), null)
   }
-  assert.equal(decodeInput([99, -99, 0, 0, 0, 0, 0, 0, 0]).x, 1)
+  assert.equal(decodeInput([99, -99, 0, 0, 0, 0, 0, 0, 0, 0]).x, 1)
 })
 
 test('una pulsación cuenta una vez, aunque se solape con otras', () => {

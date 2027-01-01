@@ -65,6 +65,13 @@
   height: 24vmin;
 }
 
+.act-ride {
+  right: calc(36vmin + env(safe-area-inset-right));
+  bottom: calc(41vmin + env(safe-area-inset-bottom));
+  width: 24vmin;
+  height: 24vmin;
+}
+
 .phone-top {
   position: absolute;
   top: env(safe-area-inset-top);
@@ -97,4 +104,5 @@
 @media (orientation: portrait) {
   .act-attack { right: 6vmin; bottom: 45vmin; }
   .act-trick { right: 8vmin; bottom: 76vmin; }
+  .act-ride { right: 8vmin; bottom: 104vmin; }
 }

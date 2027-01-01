@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { bake, createAssembler } from './assembler.js'
+import { bake, createAssembler, fuse } from './assembler.js'
 import { addArm, addLeg, addTorso, addVest, BUILDS } from './bodyParts.js'
 import { faceTexture } from './faceTexture.js'
 import { createHand, createHandMaterials } from './hand.js'
@@ -9,7 +9,7 @@ import { RUN_SPEED } from './physics.js'
 import { camoName, texture } from './textures.js'
 
 // Color de cada jugador: brazalete, parches y etiqueta.
-export const TEAMS = [0xf4512c, 0x2f78c4, 0x3f9e52]
+export const TEAMS = [0xf4512c, 0x2f78c4, 0x3f9e52, 0x8f4fd0]
 
 const HIP = 0.93
 const KNEE = -0.43
@@ -66,9 +66,10 @@ function createMaterials(body, team, reflections, { jaw }) {
  * Soldado completo. Cada jugador ve el del otro; del suyo solo ve la sombra.
  * Mira hacia -z y su origen está en los pies.
  */
-export function createCharacter({ body, team, skin, label, reflections }) {
+export function createCharacter({ body, team, skin, label, reflections, bike }) {
   const size = BUILDS[body.build]
   const group = new THREE.Group()
+  group.rotation.order = 'YXZ'
   const joint = (parent, x = 0, y = 0, z = 0) => {
     const object = new THREE.Group()
     object.position.set(x, y, z)
@@ -117,11 +118,15 @@ export function createCharacter({ body, team, skin, label, reflections }) {
     }
     wrist.add(bake(hand.group))
   }
+  fuse(group, 1.9)
+  if (bike) {
+    // Adelantada para que el asiento quede debajo y el manillar al alcance.
+    bike.group.position.z = -0.4
+    bike.group.visible = false
+    group.add(bike.group)
+  }
   const tag = label && createLabel(label, team)
   if (tag) group.add(tag)
-
-  const materials = new Set()
-  root.traverse(({ material }) => material && materials.add(material))
 
   let phase = 0
   let breath = Math.random() * 6
@@ -129,7 +134,12 @@ export function createCharacter({ body, team, skin, label, reflections }) {
   let flinch = 0
   let heading = null
 
-  function poseOf({ vel, climb, grounded }, yaw) {
+  function poseOf({ vel, climb, grounded, riding }, yaw) {
+    if (riding) {
+      return {
+        legs: [[1.3, -1.75, 0.2], [1.3, -1.75, 0.2]], arms: [[1.25, 0.35, 0.12], [1.25, 0.35, 0.12]], lean: -0.5, twist: 0, drop: -0.07,
+      }
+    }
     const ahead = -vel.x * Math.sin(yaw) - vel.z * Math.cos(yaw)
     const aside = vel.x * Math.cos(yaw) - vel.z * Math.sin(yaw)
     const run = Math.min(Math.hypot(ahead, aside) / RUN_SPEED, 1)
@@ -175,6 +185,14 @@ export function createCharacter({ body, team, skin, label, reflections }) {
     const facing = climb ? Math.atan2(-climb.side.x, -climb.side.z) : view.yaw
     heading += Math.atan2(Math.sin(facing - heading), Math.cos(facing - heading)) * (1 - Math.exp(-18 * dt))
     group.rotation.y = heading
+    if (bike) {
+      bike.group.visible = Boolean(player.riding)
+      bike.update(player, dt)
+      // Se tumba en las curvas.
+      const aside = vel.x * Math.cos(heading) - vel.z * Math.sin(heading)
+      const bank = player.riding ? Math.min(Math.max(-aside * 0.05, -0.5), 0.5) : 0
+      group.rotation.z += (bank - group.rotation.z) * (1 - Math.exp(-6 * dt))
+    }
 
     phase += Math.hypot(vel.x, vel.z) * dt * 1.5
     breath += dt * 1.7
@@ -216,17 +234,13 @@ export function createCharacter({ body, team, skin, label, reflections }) {
 
   return {
     group,
+    tag,
     update,
     strike() {
       strike = 0.42
     },
     flinch() {
       flinch = 0.3
-    },
-    /** Sin dibujarlo, el cuerpo sigue dando sombra. */
-    show(visible) {
-      for (const material of materials) material.colorWrite = material.depthWrite = visible
-      if (tag) tag.visible = visible
     },
   }
 }

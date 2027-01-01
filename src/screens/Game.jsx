@@ -7,7 +7,7 @@ import LevelSelect from './LevelSelect'
 import Round from './Round'
 
 // Elegir personaje y nivel, y jugarlo.
-export default function Game({ players, onBack }) {
+export default function Game({ players, onBack, onGarage }) {
   const [index, setIndex] = useState(0)
   const [step, setStep] = useState('characters') // 'characters', 'levels' o 'playing'
   const [hasKeyboard] = useState(() => matchMedia('(any-pointer: fine)').matches)
@@ -51,6 +51,7 @@ export default function Game({ players, onBack }) {
       level={level}
       players={players}
       onExit={goTo('levels', playBack)}
+      onGarage={onGarage}
       onNext={index + 1 < LEVELS.length ? () => setIndex(index + 1) : undefined}
     />
   )

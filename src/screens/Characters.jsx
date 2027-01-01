@@ -12,7 +12,7 @@ import './Characters.css'
 const ITEMS = [{ id: 'next', label: 'Continuar' }, { id: 'back', label: 'Volver' }]
 // Cada jugador cambia con sus teclas de siempre. A solas valen las dos parejas.
 const KEYS = { KeyA: [0, -1], KeyD: [0, 1], ArrowLeft: [1, -1], ArrowRight: [1, 1] }
-const CLASSES = ['cast', 'cast cast-duo', 'cast cast-trio']
+const CLASSES = ['cast', 'cast cast-duo', 'cast cast-trio', 'cast cast-quad']
 
 const faceOf = (id) => FACES.find((face) => face.id === id)
 // Caras que ya han cogido los jugadores anteriores.
@@ -143,7 +143,7 @@ export default function Characters({ players, onNext, onBack }) {
         <p className="hint">
           {players === 1
             ? <><kbd>←</kbd> <kbd>→</kbd> para cambiar, arrastra para girarlo</>
-            : <>J1 cambia con <kbd>A</kbd> <kbd>D</kbd> y J2 con <kbd>←</kbd> <kbd>→</kbd>{players === 3 && '. J3, con su móvil, su mando o el ratón'}</>}
+            : <>J1 cambia con <kbd>A</kbd> <kbd>D</kbd> y J2 con <kbd>←</kbd> <kbd>→</kbd>{players > 2 && `. ${players === 3 ? 'J3' : 'J3 y J4'}, con su móvil, su mando o el ratón`}</>}
         </p>
       )}
       <Menu

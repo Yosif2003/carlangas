@@ -9,6 +9,7 @@
 }
 .cast-duo { grid-template-columns: 1fr 1fr; width: min(46rem, 100%); }
 .cast-trio { grid-template-columns: repeat(3, 1fr); width: min(54rem, 100%); }
+.cast-quad { grid-template-columns: repeat(4, 1fr); width: min(62rem, 100%); }
 .cast-view {
   grid-column: 1 / -1;
   height: clamp(11rem, 100svh - 16.5rem, 32rem);
@@ -43,4 +44,7 @@
 .cast-arrow:focus-visible, .cast-arrow:hover { outline: none; color: var(--night); background: var(--mustard); }
 .cast-player:not(:has(button)) { grid-template-columns: 1fr; min-height: 3.4rem; }
 .cast-player[data-waiting='true'] { opacity: 0.45; }
-.cast-trio p { font-size: 1rem; }
+.cast-trio p, .cast-quad p { font-size: 1rem; }
+.cast-quad .player-name { font-size: 1.1rem; }
+.cast-quad .cast-player { gap: 0.25rem; }
+.cast-quad .cast-arrow { width: 1.8rem; }

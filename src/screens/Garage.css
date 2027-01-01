@@ -1,0 +1,17 @@
+.garage { gap: 1rem; padding-block: 1rem; }
+.garage .panel-title { font-size: clamp(1.75rem, 7vh, 3rem); }
+.garage .menu { flex-flow: row wrap; align-items: stretch; }
+
+.garage-room { display: flex; flex-wrap: wrap; width: min(58rem, 100%); background: var(--night); }
+.garage-view { flex: 2 1 22rem; height: clamp(12rem, 100svh - 20rem, 28rem); overflow: hidden; background: #3b7c80; }
+.garage-view canvas { display: block; }
+.garage-card { flex: 1 1 15rem; display: grid; align-content: center; gap: 0.5rem; padding: 1rem 1.25rem; }
+.garage-card .player-name { --player: var(--cream); font-size: 1.6rem; }
+.garage-card label { display: grid; grid-template-columns: 6rem 1fr; align-items: center; }
+.garage-coins { font-family: 'Bungee', sans-serif; font-size: 1.4rem; color: var(--mustard); }
+.garage-tip { font-size: 1.1rem; }
+meter { width: 100%; height: 0.8rem; border: 0; background: var(--sky); }
+meter::-webkit-meter-inner-element { display: block; }
+meter::-webkit-meter-bar { height: 0.8rem; border: 0; border-radius: 0; background: var(--sky); }
+meter::-webkit-meter-optimum-value { border-radius: 0; background: var(--mustard); }
+meter::-moz-meter-bar { background: var(--mustard); }

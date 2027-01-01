@@ -4,7 +4,7 @@ import './Phone.css'
 
 const params = new URLSearchParams(window.location.search)
 const code = params.get('sala') ?? ''
-const player = Math.max(['1', '2', '3'].indexOf(params.get('jugador')), 0)
+const player = Math.max(['1', '2', '3', '4'].indexOf(params.get('jugador')), 0)
 
 const REACH = 56 // píxeles que recorre la palanca
 const MESSAGES = {
@@ -15,7 +15,7 @@ const MESSAGES = {
 }
 
 const createInput = () => ({
-  x: 0, y: 0, lookX: 0, lookY: 0, held: false, counts: { jump: 0, attack: 0, trick: 0, pause: 0 },
+  x: 0, y: 0, lookX: 0, lookY: 0, held: false, counts: { jump: 0, attack: 0, trick: 0, pause: 0, ride: 0 },
 })
 
 // Pantalla completa y en horizontal, si el móvil lo permite.
@@ -135,6 +135,7 @@ export default function Phone() {
         className="phone-look" onPointerDown={startLook} onPointerMove={moveLook}
         onPointerUp={endLook} onPointerCancel={endLook}
       >
+        {playing && <button className="act act-ride" {...button('ride')}>Moto</button>}
         {playing && <button className="act act-trick" {...button('trick')}>Truco</button>}
         {playing && <button className="act act-attack" {...button('attack')}>Atacar</button>}
         <button className="act act-jump" {...button('jump')}>{playing ? 'Saltar' : 'Elegir'}</button>

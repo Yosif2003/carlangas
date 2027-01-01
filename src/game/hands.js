@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { fuse } from './assembler.js'
 import { createHand, createHandMaterials, createSleeveMaterials } from './hand.js'
 import { createKnife } from './knife.js'
 import { RUN_SPEED } from './physics.js'
@@ -6,11 +7,12 @@ import { sample, TRICKS } from './tricks.js'
 
 const IDLE_FLOURISH = 4 // segundos parado hasta que juega solo con el cuchillo
 const FOV = 58
+const GRIP = { y: -1.256, z: -0.035 } // dónde va la moto para que el manillar caiga en las manos
 const WIDE = 1.25 // con menos anchura que esta se aleja la vista para que quepan las manos
 
 // Manos en primera persona: tienen su propia escena y cámara.
 // Con `calm` el cuchillo no se mueve solo.
-export function createHands({ skin, body, team, reflections, calm }) {
+export function createHands({ skin, body, team, reflections, calm, bike }) {
   const scene = new THREE.Scene()
   scene.environment = reflections
   scene.environmentIntensity = 0.55
@@ -29,11 +31,16 @@ export function createHands({ skin, body, team, reflections, calm }) {
   const materials = { ...createHandMaterials(skin, body), ...createSleeveMaterials(body, team) }
   const hands = [-1, 1].map((side) => {
     const hand = createHand(side, materials)
-    scene.add(hand.group)
+    scene.add(fuse(hand.group, 1))
     return { ...hand, state: { x: 0.25, y: -0.24, z: -0.52, tilt: 0.3, turn: 0.2, roll: 0.25, curl: 0.5 } }
   })
   const knife = createKnife()
   scene.add(knife.group)
+  if (bike) {
+    bike.group.visible = false
+    scene.add(bike.group)
+  }
+  let lean = 0 // cuánto se inclina la moto en las curvas
 
   let phase = 0
   let breath = 0
@@ -44,7 +51,9 @@ export function createHands({ skin, body, team, reflections, calm }) {
   let still = 0
   const sway = { x: 0, y: 0 }
 
-  function basePose({ climb, grounded, vel }, side) {
+  function basePose({ climb, grounded, vel, riding }, side) {
+    // Agarradas al manillar.
+    if (riding) return { x: 0.27, y: -0.235 + Math.sin(breath * 9) * 0.0012, z: -0.5, tilt: 0.12, turn: 0.1, roll: 0.05, curl: 1.28 }
     if (climb) {
       // Se agarran al borde y bajan a medida que sube el cuerpo.
       const rise = Math.min(climb.time / 0.23, 1)
@@ -72,7 +81,7 @@ export function createHands({ skin, body, team, reflections, calm }) {
   function targetPose(player, side) {
     const pose = basePose(player, side)
     // La izquierda empuña el cuchillo: puño cerrado, pulgar arriba y filo al frente.
-    if (side < 0) Object.assign(pose, { roll: player.climb ? 0.5 : 1.05, curl: 1.28 })
+    if (side < 0) Object.assign(pose, { roll: player.climb ? 0.5 : player.riding ? 0.35 : 1.05, curl: 1.28 })
     const { name, t } = knife.state()
     const keys = TRICKS[name]?.[side < 0 ? 'left' : 'right']
     if (keys) {
@@ -91,6 +100,11 @@ export function createHands({ skin, body, team, reflections, calm }) {
       curl(state.curl)
     }
     knife.attach(hands)
+    if (bike) {
+      // El manillar queda justo bajo los puños.
+      bike.group.position.set(sway.x * 0.6, GRIP.y + sway.y + dip * 0.9, GRIP.z)
+      bike.group.rotation.z = lean * 0.5
+    }
   }
   place()
 
@@ -121,13 +135,15 @@ export function createHands({ skin, body, team, reflections, calm }) {
       camera.aspect = aspect
       camera.updateProjectionMatrix()
     },
+    /** Inclinación de la vista en la moto, en radianes. */
+    bank: () => lean * 0.35,
     /** Balanceo de la cabeza, en metros. */
     bob: () => Math.abs(Math.sin(phase)) * stride * 0.045 + dip,
     update(player, view, dt) {
       const speed = Math.hypot(player.vel.x, player.vel.z)
-      const running = player.grounded && !player.climb ? Math.min(speed / RUN_SPEED, 1) : 0
+      const running = player.grounded && !player.climb && !player.riding ? Math.min(speed / RUN_SPEED, 1) : 0
       stride += (running - stride) * (1 - Math.exp(-10 * dt))
-      phase += speed * dt * 1.35
+      phase += player.riding ? 0 : speed * dt * 1.35
       breath += dt * 1.8
 
       // Muelle amortiguado para el golpe al aterrizar.
@@ -143,7 +159,14 @@ export function createHands({ skin, body, team, reflections, calm }) {
       sway.y += (clamp((view.pitch - look.pitch) * 0.6) - sway.y) * ease
       look = { ...view }
 
-      still = player.grounded && speed < 0.5 ? still + dt : 0
+      if (bike) {
+        const aside = player.vel.x * Math.cos(view.yaw) - player.vel.z * Math.sin(view.yaw)
+        lean += ((player.riding ? Math.min(Math.max(-aside * 0.035 + sway.x * 3, -0.4), 0.4) : 0) - lean) * (1 - Math.exp(-6 * dt))
+        bike.group.visible = Boolean(player.riding)
+        bike.update(player, dt)
+      }
+
+      still = player.grounded && speed < 0.5 && !player.riding ? still + dt : 0
       if (still > IDLE_FLOURISH && !calm) {
         still = 0
         knife.flourish()

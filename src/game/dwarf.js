@@ -1,8 +1,9 @@
 // Cabeza de un enano vikingo: por dónde anda, a quién persigue y cuándo golpea.
 // No depende de three.js, así que se puede probar sola.
 import { inReach, pushFrom } from './combat.js'
+import { blockedView } from './shots.js'
 
-const HEALTH = 2
+const HEALTH = { axe: 2, bow: 1 }
 const SIGHT = 6.5
 const WALK = 1.1
 const CHASE = 3.3 // un jugador corre a 8: se le puede esquivar
@@ -10,9 +11,10 @@ const AXE_REACH = 1.75
 const RADIUS = 0.35
 const TALL = 1.1
 const FRICTION = 14
+const BOW = { sight: 17, drop: 7, shy: 4.5, back: 1.7 } // hasta dónde dispara y cuándo se aparta
 const ABYSS = 14 // metros que cae antes de desaparecer
 /** Segundos que dura cada postura. */
-export const TIMES = { windup: 0.5, recover: 0.7, stunned: 0.45, dying: 1.3 }
+export const TIMES = { windup: 0.5, recover: 0.7, stunned: 0.45, dying: 1.3, aim: 1, reload: 1.5 }
 
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high)
 const inside = ({ min, max }, x, z) => x > min.x && x < max.x && z > min.z && z < max.z
@@ -21,14 +23,14 @@ const blocked = (boxes, { x, y, z }) => boxes.some(({ min, max }) =>
   x + RADIUS > min.x && x - RADIUS < max.x && z + RADIUS > min.z && z - RADIUS < max.z &&
   y + TALL > min.y && y + 0.05 < max.y)
 
-/** Enano que guarda la plataforma que hay en { x, z }. */
-export function createDwarf({ x, z }, boxes) {
+/** Enano que guarda la plataforma que hay en { x, z }. Con `bow`, dispara flechas. */
+export function createDwarf({ x, z, bow = false }, boxes) {
   const ground = boxes.filter((box) => box.kind !== 'rock' && inside(box, x, z))
     .reduce((best, box) => (!best || box.max.y > best.max.y ? box : best), null)
   const home = { x, y: ground.max.y, z }
   return {
     ground, home, pos: { ...home }, vel: { x: 0, y: 0, z: 0 }, yaw: Math.PI, state: 'patrol', time: 0,
-    health: HEALTH, heading: 1, gone: false,
+    bow, health: bow ? HEALTH.bow : HEALTH.axe, heading: 1, gone: false,
   }
 }
 
@@ -70,7 +72,47 @@ function nearest({ pos, ground: { min, max } }, players) {
   return best
 }
 
-/** Avanza un instante. players: posiciones. Devuelve { hit: jugador } o { growl: true }, o null. */
+// El jugador más cercano que tenga a tiro, sin roca por medio.
+function inSight({ pos }, players, boxes) {
+  const eyes = { x: pos.x, y: pos.y + 0.9, z: pos.z }
+  let best = null
+  players.forEach((player) => {
+    const distance = Math.hypot(player.x - pos.x, player.z - pos.z)
+    if (distance > (best?.distance ?? BOW.sight) || Math.abs(player.y - pos.y) > BOW.drop) return
+    if (!blockedView(boxes, eyes, { x: player.x, y: player.y + 1, z: player.z })) best = { distance, player }
+  })
+  return best
+}
+
+// Los del arco no persiguen: apuntan, disparan y, si se les acercan, se apartan.
+function stepArcher(dwarf, players, boxes, dt) {
+  const { pos } = dwarf
+  const target = inSight(dwarf, players, boxes)
+  if (target) face(dwarf, target.player, 6, dt)
+  if (dwarf.state === 'aim') {
+    if (!target) enter(dwarf, 'patrol')
+    if (dwarf.time < TIMES.aim || !target) return null
+    enter(dwarf, 'reload')
+    const { x, y, z } = target.player
+    return { shot: { from: { x: pos.x - Math.sin(dwarf.yaw) * 0.5, y: pos.y + 0.8, z: pos.z - Math.cos(dwarf.yaw) * 0.5 }, to: { x, y: y + 1, z } } }
+  }
+  if (dwarf.state === 'reload') {
+    if (target?.distance < BOW.shy) {
+      const push = pushFrom(target.player, pos)
+      slide(dwarf, push.x * BOW.back * dt, push.z * BOW.back * dt, boxes)
+    }
+    if (dwarf.time > TIMES.reload) enter(dwarf, 'patrol')
+    return null
+  }
+  if (!target) return undefined
+  enter(dwarf, 'aim')
+  return { growl: true }
+}
+
+/**
+ * Avanza un instante. players: posiciones. Devuelve { hit: jugador }, { growl: true },
+ * { shot: { from, to } } o null.
+ */
 export function stepDwarf(dwarf, players, boxes, dt) {
   if (dwarf.gone) return null
   dwarf.time += dt
@@ -103,7 +145,11 @@ export function stepDwarf(dwarf, players, boxes, dt) {
     return null
   }
 
-  const target = nearest(dwarf, players)
+  if (dwarf.bow) {
+    const event = stepArcher(dwarf, players, boxes, dt)
+    if (event !== undefined) return event
+  }
+  const target = dwarf.bow ? null : nearest(dwarf, players)
   if (dwarf.state === 'windup') {
     if (target) face(dwarf, target.player, 2.5, dt)
     if (dwarf.time < TIMES.windup) return null

@@ -51,6 +51,7 @@ export function createShowroom(container, players) {
     character.group.traverse((object) => {
       object.geometry?.dispose()
       object.material?.dispose()
+      object.skeleton?.dispose()
     })
   }
 

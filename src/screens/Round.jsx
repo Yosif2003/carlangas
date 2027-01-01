@@ -7,6 +7,7 @@ import { createGame } from '../game/engine'
 import { useEscape } from '../hooks/useEscape'
 import { formatTime, getBestTime, saveTime } from '../services/bestTime'
 import { getLook } from '../services/bodySkin'
+import { addCoins, affordable, getBike, getCoins } from '../services/garage'
 import { getHandSkin } from '../services/handSkin'
 import { duckMusic, playMusic } from '../services/music'
 import { blockPadMenu } from '../services/padMenu'
@@ -23,7 +24,7 @@ const MENUS = {
   ],
   won: [{ id: 'restart', label: 'Otra vez' }, { id: 'exit', label: 'Niveles' }],
 }
-const LAYOUTS = ['hud', 'hud hud-duo', 'hud hud-trio']
+const LAYOUTS = ['hud', 'hud hud-duo', 'hud hud-trio', 'hud hud-trio hud-quad']
 const NEXT = { id: 'next', label: 'Siguiente nivel' }
 
 function titleOf(status, level, players, result) {
@@ -39,7 +40,7 @@ const flash = (view) => view.animate(
 )
 
 // Una partida en un nivel, a solas o en carrera. onNext falta en el último nivel.
-export default function Round({ level, players, onExit, onNext }) {
+export default function Round({ level, players, onExit, onNext, onGarage }) {
   const container = useRef(null)
   const hud = useRef(null)
   const game = useRef(null)
@@ -49,35 +50,45 @@ export default function Round({ level, players, onExit, onNext }) {
 
   useEffect(() => {
     if (failed) return
-    const clock = hud.current.querySelector('.clock')
+    const clock = hud.current.querySelector('.time')
+    const purse = hud.current.querySelector('.coins')
     const hints = hud.current.querySelectorAll('.game-hint')
-    const bars = hud.current.querySelectorAll('progress')
+    const bars = hud.current.querySelectorAll('.route')
+    const foes = hud.current.querySelectorAll('.foe')
+    const tanks = hud.current.querySelectorAll('.tank')
     const views = hud.current.querySelectorAll('.hud-player')
     const lives = hud.current.querySelectorAll('.hearts')
     const before = []
     try {
       const looks = Array.from({ length: players }, (_, player) => ({
-        skin: getHandSkin(player), body: getLook(player),
+        skin: getHandSkin(player), body: getLook(player), bike: getBike(),
       }))
       game.current = createGame(container.current, level, looks, {
         onPause: () => setStatus('paused'),
-        onWin: (seconds, player) => {
+        onWin: (seconds, player, { coins, rode }) => {
           playGameSound('win')
-          // Las mejores marcas solo cuentan a solas.
-          setResult({ seconds, player, record: players === 1 && saveTime(level.id, seconds) })
+          addCoins(coins)
+          // Las mejores marcas solo cuentan a solas y a pie.
+          setResult({ seconds, player, coins, rode, record: players === 1 && !rode && saveTime(level.id, seconds) })
           setStatus('won')
         },
         onEvent: playGameSound,
+        onBoss: (fighting) => playMusic(fighting ? 'bicho' : level.id),
         // Se escribe directamente para no repintar React en cada fotograma.
-        onFrame: (seconds, runners) => {
+        onFrame: (seconds, runners, { coins, boss }) => {
           clock.textContent = formatTime(seconds)
-          runners.forEach(({ hint, progress, hearts }, i) => {
+          if (purse.textContent !== String(coins)) purse.textContent = coins
+          runners.forEach(({ hint, progress, hearts, fuel }, i) => {
+            foes[i].hidden = boss === null
+            foes[i].lastChild.value = boss ?? 0
+            tanks[i].hidden = fuel === null
+            tanks[i].lastChild.value = fuel ?? 0
             if (hints[i].textContent !== hint) hints[i].textContent = hint
             if (bars[i]) bars[i].value = progress
             if (hearts === before[i]) return
             if (hearts < before[i]) flash(views[i])
             before[i] = hearts
-            lives[i].dataset.left = hearts
+            ;[...lives[i].children].forEach((heart, n) => heart.toggleAttribute('data-lost', n >= hearts))
             lives[i].setAttribute('aria-label', `Corazones: ${hearts}`)
           })
         },
@@ -129,6 +140,10 @@ export default function Round({ level, players, onExit, onNext }) {
       return
     }
     playSelect()
+    if (id === 'garage') {
+      onGarage()
+      return
+    }
     if (id === 'next') {
       onNext()
       return
@@ -141,8 +156,12 @@ export default function Round({ level, players, onExit, onNext }) {
 
   const best = players === 1 && getBestTime(level.id)
   const title = titleOf(status, level, players, result)
-  const race = (i) => <progress max="1" value="0" aria-label={`Recorrido del jugador ${i + 1}`} />
-  const items = status === 'won' && onNext ? [NEXT, ...MENUS.won] : MENUS[status]
+  const race = (i) => <progress className="route" max="1" value="0" aria-label={`Recorrido del jugador ${i + 1}`} />
+  const clock = <p className="clock"><span className="time" /><span className="coins">0</span></p>
+  const bike = status === 'won' && affordable()
+  const items = status === 'won'
+    ? [...(onNext ? [NEXT] : []), ...(bike ? [{ id: 'garage', label: 'Garaje' }] : []), ...MENUS.won]
+    : MENUS[status]
 
   return (
     <div className="game">
@@ -150,10 +169,14 @@ export default function Round({ level, players, onExit, onNext }) {
       <div className={LAYOUTS[players - 1]} ref={hud} hidden={status !== 'playing'}>
         {Array.from({ length: players }, (_, i) => (
           <div key={i} className={`hud-player player-${i + 1}`}>
-            <div className="race">
-              {players > 1 && <span className="player-name">J{i + 1}</span>}
-              {players === 2 && race(i)}
-              <Hearts />
+            <div className="corner">
+              <div className="race">
+                {players > 1 && <span className="player-name">J{i + 1}</span>}
+                {players % 2 === 0 && race(i)}
+                <Hearts />
+              </div>
+              <div className="gauge tank" hidden>Moto<progress max="1" value="0" aria-label="Combustible" /></div>
+              <div className="gauge foe" hidden>El Bicho<progress max="1" value="0" aria-label="Vida del Bicho" /></div>
             </div>
             <p className="game-hint" />
           </div>
@@ -161,7 +184,7 @@ export default function Round({ level, players, onExit, onNext }) {
         {players === 3 ? (
           // El cuarto hueco de la pantalla: el tiempo y por dónde va cada uno.
           <div className="board">
-            <p className="clock" />
+            {clock}
             {[0, 1, 2].map((i) => (
               <div key={i} className={`standing player-${i + 1}`}>
                 <span className="player-name">J{i + 1}</span>
@@ -169,7 +192,7 @@ export default function Round({ level, players, onExit, onNext }) {
               </div>
             ))}
           </div>
-        ) : <p className="clock" />}
+        ) : clock}
       </div>
       {status !== 'playing' && (
         <main className="screen overlay">
@@ -178,19 +201,24 @@ export default function Round({ level, players, onExit, onNext }) {
             {status === 'won' ? (
               <p className="result">
                 {formatTime(result.seconds)}
-                {players === 1 && (
-                  <span>{result.record ? 'Nueva mejor marca' : `Mejor marca: ${formatTime(best)}`}</span>
-                )}
+                {players === 1 && result.record && <span>Nueva mejor marca</span>}
+                {players === 1 && !result.record && best && <span>Mejor marca: {formatTime(best)}</span>}
+                {players === 1 && result.rode && <span>En moto no cuenta para la marca</span>}
+                <span>+{result.coins} monedas. En total: {getCoins()}.</span>
+                {bike && <span>Ya alcanza para la moto {bike.label}: está en el garaje.</span>}
               </p>
             ) : (
               <>
                 {status === 'ready' && (
                   <p>
                     {players > 1 && 'Gana quien llegue antes a la bandera amarilla, y tus cuchilladas también alcanzan a los demás. '}
-                    Los enanos vikingos caen con dos golpes. Sin corazones, vuelves al último punto de control.
+                    {level.boss
+                      ? 'Salta la onda de cada «¡Siuuu!» y golpea al Bicho mientras posa. '
+                      : 'Los enanos del hacha caen con dos golpes y los del arco, con uno. '}
+                    Las monedas se guardan al llegar a la bandera.
                   </p>
                 )}
-                <Controls players={players} />
+                <Controls players={players} bike={Boolean(getBike())} />
                 {best && <p>Mejor marca: {formatTime(best)}</p>}
               </>
             )}

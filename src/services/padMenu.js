@@ -10,7 +10,7 @@ let blocked = false
 let before = new Map()
 let direction = null
 let nextMove = 0
-const phones = [createPhoneReader(), createPhoneReader(), createPhoneReader()]
+const phones = Array.from({ length: 4 }, createPhoneReader)
 
 /** Mientras se juega o se prueba el mando, sus botones no mueven los menús. */
 export function blockPadMenu(value) {

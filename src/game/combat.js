@@ -1,5 +1,5 @@
 // Golpes cuerpo a cuerpo. No depende de three.js, así que se puede probar solo.
-export const HEARTS = 3
+export const HEARTS = 5
 const KNIFE_REACH = 2.2
 const ARC = Math.cos(0.95) // media apertura del golpe, hacia los lados
 

@@ -1,7 +1,7 @@
 // Lo que el móvil le cuenta al juego. Todo es acumulado (cuánto se ha girado y
 // cuántas veces se ha pulsado cada botón), así no se pierde nada aunque varios
 // mensajes lleguen juntos.
-export const PHONE_ACTIONS = ['jump', 'attack', 'trick', 'pause']
+export const PHONE_ACTIONS = ['jump', 'attack', 'trick', 'pause', 'ride']
 
 /** input: { x, y, lookX, lookY, held: saltar mantenido, counts: { jump, attack… } } */
 export const encodeInput = ({ x, y, lookX, lookY, held, counts }) => [

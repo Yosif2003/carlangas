@@ -16,6 +16,16 @@
   font-family: 'Bungee', sans-serif;
   color: var(--mustard);
 }
+.clock span { display: block; }
+.coins { display: flex !important; align-items: center; gap: 0.4em; font-size: 0.85em; }
+.coins::before {
+  content: '';
+  width: 0.85em;
+  aspect-ratio: 1;
+  border: 0.16em solid #e59a14;
+  border-radius: 50%;
+  background: var(--mustard);
+}
 
 .game-hint {
   bottom: 1.5rem;
@@ -27,12 +37,12 @@
   transform: translateX(-50%);
 }
 
-/* Corazones, y con más de un jugador, quién es y por dónde va */
+/* Corazones, y con más de un jugador, quién es y por dónde va. Debajo, el depósito de la
+   moto y la vida del jefe cuando hacen falta. */
+.corner { position: absolute; top: 1rem; right: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
 .race {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
   display: flex;
+  justify-content: flex-end;
   align-items: center;
   gap: 0.5rem;
   padding: 0.3em 0.6em;
@@ -40,26 +50,59 @@
 }
 .hearts { display: flex; gap: 0.2rem; }
 .hearts svg { width: 1.4rem; fill: #ef4b4b; }
-.hearts[data-left='2'] svg:nth-child(n + 3),
-.hearts[data-left='1'] svg:nth-child(n + 2),
-.hearts[data-left='0'] svg { fill: var(--sky); }
+.hearts [data-lost] { fill: var(--sky); }
+.gauge {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.1em 0.6em 0.2em;
+  font-size: 1.1rem;
+  background: var(--night);
+}
+.gauge[hidden] { display: none; }
+.gauge progress { min-width: 5rem; }
+.tank { --player: #59d8ff; }
+.foe { --player: #ef4b4b; }
 
 /* Pantalla partida */
 .hud-player { position: absolute; inset: 0; }
 .hud-duo .hud-player { width: 50%; }
 .hud-duo .player-2 { left: 50%; border-left: 4px solid var(--night); }
 .hud-duo .clock { left: 50%; transform: translateX(-50%); text-align: center; }
-.hud-duo .race { width: min(18rem, calc(100% - 7.5rem)); }
-.hud-duo .player-1 .race { left: 1rem; right: auto; }
+.hud-duo .coins { justify-content: center; }
+.hud-duo .corner { width: min(20rem, calc(100% - 6.5rem)); }
+.hud-duo .player-1 .corner { left: 1rem; right: auto; }
 
 /* Tres vistas y, en el cuarto hueco, el marcador */
 .hud-trio { display: grid; grid-template: 1fr 1fr / 1fr 1fr; }
 .hud-trio .hud-player { position: relative; inset: auto; }
-.hud-trio .race { top: 0.75rem; left: 0.75rem; right: auto; }
+.hud-trio .corner { top: 0.75rem; left: 0.75rem; right: auto; }
+.hud-trio .race { justify-content: space-between; }
 .hud-trio .game-hint { bottom: 0.75rem; font-size: 1rem; }
 .hud-trio .player-1 { border-right: 2px solid var(--night); border-bottom: 2px solid var(--night); }
 .hud-trio .player-2 { border-left: 2px solid var(--night); border-bottom: 2px solid var(--night); }
 .hud-trio .hud-player.player-3 { border-right: 2px solid var(--night); border-top: 2px solid var(--night); }
+
+/* Cuatro vistas, con el tiempo en el centro */
+.hud-quad .corner { gap: 0.15rem; width: min(16rem, calc(100% - 1.5rem)); }
+.hud-quad .hearts svg { width: 1.15rem; }
+.hud-quad .gauge { font-size: 0.9rem; }
+.hud-quad .gauge progress { height: 0.5rem; }
+.hud-quad .player-4 { border-left: 2px solid var(--night); border-top: 2px solid var(--night); }
+.hud-quad .clock {
+  top: 50%;
+  left: 50%;
+  display: flex;
+  gap: 0.8em;
+  min-width: 0;
+  padding: 0.1em 0.5em;
+  font-size: 1rem;
+  transform: translate(-50%, -50%);
+}
+.hud-quad .race { padding-block: 0.15em; }
+.hud-quad .game-hint { bottom: 1rem; }
+.hud-quad .player-3 .corner, .hud-quad .player-4 .corner { top: 1rem; }
+
 .board { display: grid; align-content: center; gap: 1rem; padding: 1.5rem clamp(1rem, 4vw, 4rem); background: var(--night); }
 .board .clock { position: static; padding: 0; font-size: clamp(1.75rem, 5vw, 3.5rem); line-height: 1.2; }
 .standing { display: flex; align-items: center; gap: 0.75rem; }
@@ -70,6 +113,7 @@ progress::-webkit-progress-value { background: var(--player); }
 progress::-moz-progress-bar { background: var(--player); }
 
 .controls-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 1.25rem 1.75rem; }
+.controls-quad { grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: 1.25rem; }
 .controls-duo .qr { width: min(8.5rem, 100%); }
 .controls-duo section { display: grid; align-content: start; gap: 0.35rem; }
 

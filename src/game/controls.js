@@ -12,31 +12,31 @@ const PHONE_TURN = 0.0065 // radianes por píxel arrastrado
 // Windows y el navegador tienen atajos con ellas.
 const SOLO = {
   forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'], jump: ['Space'],
-  attack: ['KeyE'], trick: ['KeyF'],
+  attack: ['KeyE'], trick: ['KeyF'], ride: ['KeyQ'],
   turnLeft: ['ArrowLeft'], turnRight: ['ArrowRight'], lookUp: ['ArrowUp'], lookDown: ['ArrowDown'],
 }
 const FIRST = { ...SOLO, turnLeft: [], turnRight: [], lookUp: [], lookDown: [] }
 const SECOND = {
   forward: ['ArrowUp'], back: ['ArrowDown'], left: [], right: [], jump: ['Enter', 'Numpad0', 'NumpadEnter'],
-  attack: ['KeyI'], trick: ['KeyP'],
+  attack: ['KeyI'], trick: ['KeyP'], ride: ['KeyU'],
   turnLeft: ['ArrowLeft'], turnRight: ['ArrowRight'], lookUp: ['KeyO'], lookDown: ['KeyL'],
 }
-// El tercero juega con el móvil o con un mando.
-const THIRD = Object.fromEntries(Object.keys(SOLO).map((name) => [name, []]))
-const ACTIONS = ['jump', 'attack', 'trick']
+// El tercero y el cuarto juegan con el móvil o con un mando.
+const KEYLESS = Object.fromEntries(Object.keys(SOLO).map((name) => [name, []]))
+const ACTIONS = ['jump', 'attack', 'trick', 'ride']
 const PAD_ACTIONS = {
-  jump: ['cross'], attack: ['square', 'r2', 'r1'], trick: ['triangle', 'l1'], pause: ['options'],
+  jump: ['cross'], attack: ['square', 'r2', 'r1'], trick: ['triangle', 'l1'], ride: ['circle', 'l2'], pause: ['options'],
 }
 
 /** Junta teclado, ratón, mandos y móviles en una sola entrada por jugador. */
 export function createControls({ canvas, players, isPlaying, onPause, signal }) {
-  const layouts = players === 1 ? [SOLO] : [FIRST, SECOND, THIRD].slice(0, players)
+  const layouts = players === 1 ? [SOLO] : [FIRST, SECOND, KEYLESS, KEYLESS].slice(0, players)
   const held = new Set()
   const mouse = { x: 0, y: 0 }
   const pressed = layouts.map(() => new Set())
   const turning = layouts.map(() => 0)
   const padBefore = new Map()
-  const phones = [createPhoneReader(), createPhoneReader(), createPhoneReader()]
+  const phones = Array.from({ length: 4 }, createPhoneReader)
   const on = (target, name, handler) => target.addEventListener(name, handler, { signal })
   const locked = () => document.pointerLockElement === canvas
 

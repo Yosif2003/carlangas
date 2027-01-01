@@ -84,6 +84,15 @@ function relight({ pixels, mask }, skin) {
     return skin[c] / (sum / total)
   })
   const result = pixels.map((value, i) => value * gains[Math.floor(i / 3)] * tone[i % 3])
+  // Iguala también el color: la luz de una lámpara tiñe más unas zonas que otras.
+  const level = blur(Float32Array.from(mask, (_, i) => light(result, i * 3)), skinOnly, 30)
+  for (let c = 0; c < 3; c++) {
+    const tint = blur(Float32Array.from(mask, (_, i) => result[i * 3 + c]), skinOnly, 30)
+    const wanted = skin[c] / light(skin, 0)
+    tint.forEach((value, i) => {
+      if (value > 1) result[i * 3 + c] *= ((wanted * level[i]) / value) ** 0.6
+    })
+  }
   const glow = light(skin, 0) * 1.08
   const richness = (Math.max(...skin) - Math.min(...skin)) / light(skin, 0)
   for (let i = 0; i < result.length; i += 3) {

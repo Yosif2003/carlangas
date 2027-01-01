@@ -45,7 +45,7 @@ async function start(t) {
   }
 }
 
-test('tres móviles se emparejan y cada uno maneja a su jugador', async (t) => {
+test('cuatro móviles se emparejan y cada uno maneja a su jugador', async (t) => {
   const connect = await start(t)
   const game = connect('rol=juego')
   const { code } = await game.until('room')
@@ -55,6 +55,8 @@ test('tres móviles se emparejan y cada uno maneja a su jugador', async (t) => {
   assert.equal((await game.until('join')).player, 1)
   const third = connect(`rol=mando&sala=${code}&jugador=3`)
   assert.equal((await game.until('join')).player, 2)
+  const fourth = connect(`rol=mando&sala=${code}&jugador=4`)
+  assert.equal((await game.until('join')).player, 3)
 
   assert.equal((await first.until('game')).online, true)
   second.send([0, -1, 0, 0, 1, 1, 0, 0, 0])
@@ -65,8 +67,10 @@ test('tres móviles se emparejan y cada uno maneja a su jugador', async (t) => {
   assert.equal((await first.until('playing')).value, true)
   game.send({ type: 'vibrate', player: 1, ms: 9999 })
   assert.equal((await second.until('vibrate')).ms, 500)
-  third.send([1, 0, 0, 0, 0, 0, 0, 0, 0])
+  third.send([1, 0, 0, 0, 0, 0, 0, 0, 0, 0])
   assert.equal((await game.until('input')).player, 2)
+  fourth.send([0, 1, 0, 0, 0, 0, 0, 0, 0, 0])
+  assert.equal((await game.until('input')).player, 3)
 
   first.socket.close()
   assert.equal((await game.until('leave')).player, 0)
@@ -83,7 +87,7 @@ test('sin sala no se entra, y el último móvil sustituye al anterior', async (t
   const current = connect(`rol=mando&sala=${code}&jugador=1`)
   assert.equal(await old.closed, REPLACED)
   await current.until('game')
-  current.send([1, 0, 0, 0, 0, 0, 0, 0, 0])
+  current.send([1, 0, 0, 0, 0, 0, 0, 0, 0, 0])
   assert.equal((await game.until('input')).input[0], 1)
 })
 
@@ -96,7 +100,7 @@ test('al recargar, el juego recupera su sala con los móviles dentro', async (t)
   game.socket.close()
   assert.equal((await phone.until('game')).online, false)
   const room = await connect(`rol=juego&sala=${code}`).until('room')
-  assert.deepEqual([room.code, room.phones], [code, [false, true, false]])
+  assert.deepEqual([room.code, room.phones], [code, [false, true, false, false]])
   // Con el juego dentro, otra pestaña recibe una sala distinta.
   assert.notEqual((await connect(`rol=juego&sala=${code}`).until('room')).code, code)
 })

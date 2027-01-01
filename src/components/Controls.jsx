@@ -47,7 +47,7 @@ const Keys = ({ rows }) => (
 const Devices = ({ names }) => names.length > 0 && <p className="devices">{names.join(' y ')}</p>
 
 // Chuleta de controles antes de jugar y en la pausa.
-export default function Controls({ players }) {
+export default function Controls({ players, bike }) {
   const pads = usePads()
   const { connected } = usePhones()
   const devicesOf = (player) => [
@@ -55,33 +55,38 @@ export default function Controls({ players }) {
     ...phoneSlots(player, players).filter((slot) => connected[slot]).map(() => 'Móvil'),
   ].map((name) => `${name} conectado`)
 
-  const third = players === 3 ? devicesOf(2) : []
+  // La moto solo aparece cuando ya se ha comprado alguna.
+  const withBike = (rows, key) => (bike ? [...rows, [[key], 'moto: subir o bajar']] : rows)
 
   if (players === 1) {
     return (
       <>
-        <Keys rows={SOLO} />
+        <Keys rows={withBike(SOLO, 'Q')} />
+        {bike && <p>En la moto, mantén <kbd>Espacio</kbd> para subir y avanza hacia donde miras. El depósito se llena en el suelo.</p>}
         <Devices names={devicesOf(0)} />
       </>
     )
   }
   return (
     <>
-      <div className="controls-duo">
+      <div className={players === 4 ? 'controls-duo controls-quad' : 'controls-duo'}>
         {DUO.map((rows, i) => (
           <section key={i} className={`player-${i + 1}`}>
             <h2 className="player-name">Jugador {i + 1}</h2>
-            <Keys rows={rows} />
+            <Keys rows={withBike(rows, 'QU'[i])} />
             <Devices names={devicesOf(i)} />
           </section>
         ))}
-        {players === 3 && (
-          <section className="player-3">
-            <h2 className="player-name">Jugador 3</h2>
-            <p>Juega con un móvil o un DualSense.</p>
-            {third.length ? <Devices names={third} /> : <QuickPairing player={2} />}
-          </section>
-        )}
+        {[2, 3].slice(0, players - 2).map((player) => {
+          const devices = devicesOf(player)
+          return (
+            <section key={player} className={`player-${player + 1}`}>
+              <h2 className="player-name">Jugador {player + 1}</h2>
+              <p>Juega con un móvil o un DualSense.</p>
+              {devices.length ? <Devices names={devices} /> : <QuickPairing player={player} />}
+            </section>
+          )
+        })}
       </div>
       {players === 2 && !connected.some(Boolean) && <p>Para jugar con el móvil, entra en Mandos desde el menú de inicio.</p>}
     </>

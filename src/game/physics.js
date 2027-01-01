@@ -57,7 +57,8 @@ function slipPastCorner(p, axis, box, boxes, dt) {
   return true
 }
 
-function move(p, axis, distance, boxes, dt) {
+/** Mueve en un eje y se para al tocar una caja. Devuelve si la ha tocado. */
+export function move(p, axis, distance, boxes, dt) {
   p.pos[axis] += distance
   const box = hitBox(boxes, p.pos.x, p.pos.y, p.pos.z)
   if (!box) return false

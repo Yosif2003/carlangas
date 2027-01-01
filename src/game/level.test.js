@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { LEVELS, startOf } from './level.js'
 import { createPlayer, step } from './physics.js'
+import { touches } from './pickups.js'
 
 const DT = 1 / 120
 const idle = { x: 0, z: 0, jump: false, jumpPressed: false }
@@ -46,16 +47,28 @@ const ROUTES = {
   ],
 }
 
+// En los demás niveles basta con ir de caja en caja, entrando por delante y saliendo por
+// detrás de las que son largas.
+const routeOf = ({ boxes, goal }) => [
+  ...boxes.filter(({ kind }) => kind !== 'rock').slice(0, -1).flatMap(({ min, max }) => {
+    const x = (min.x + max.x) / 2
+    return max.z - min.z > 4 ? [{ x, z: max.z - 1 }, { x, z: min.z + 1 }] : [{ x, z: (min.z + max.z) / 2 }]
+  }),
+  { x: goal.x, z: goal.z },
+]
+
 function play(level, start, canJump = true) {
   const { boxes, goal: end } = level
-  const route = ROUTES[level.id]
+  const route = ROUTES[level.id] ?? routeOf(level)
   const p = createPlayer(start)
   const events = []
+  const left = new Set(level.coins)
   let target = 0
   for (let t = 0; t < 60; t += DT) {
     while (route[target] && p.pos.z <= route[target].z + 0.3) target++
     const goal = route[target]
-    if (!goal) return { p, events, time: t, won: p.grounded || p.pos.y > end.y - 1 }
+    for (const coin of left) if (touches(p.pos, coin)) left.delete(coin)
+    if (!goal) return { p, events, left, time: t, won: p.grounded || p.pos.y > end.y - 1 }
     const dx = goal.x - p.pos.x
     const dz = goal.z - p.pos.z
     const length = Math.hypot(dx, dz)
@@ -67,7 +80,7 @@ function play(level, start, canJump = true) {
     const jumpPressed = canJump && p.grounded && !supported
     const event = step(p, { ...dir, jump: true, jumpPressed }, boxes, DT)
     if (event) events.push(event)
-    if (p.pos.y < -12) return { p, events, time: t, won: false }
+    if (p.pos.y < -18) return { p, events, time: t, won: false }
   }
   return { p, events, time: 60, won: false }
 }
@@ -76,10 +89,12 @@ for (const level of LEVELS) {
   const { name, boxes, checkpoints, goal } = level
 
   test(`${name}: se puede terminar saltando y trepando`, () => {
-    const { p, events, time, won } = play(level, checkpoints[0])
+    const { p, events, left, time, won } = play(level, checkpoints[0])
     assert.ok(won, `se quedó en ${JSON.stringify(p.pos)} tras ${events.join(', ')}`)
     for (const move of ['jump', 'climb']) assert.ok(events.includes(move), move)
-    console.log(`${name}: terminado en ${time.toFixed(1)} s`)
+    console.log(`${name}: terminado en ${time.toFixed(1)} s, con ${level.coins.length - left.size} de ${level.coins.length} monedas`)
+    // De paso se cogen muchas; las demás piden desviarse un poco.
+    assert.ok(left.size < level.coins.length * 0.65, JSON.stringify([...left]))
   })
 
   test(`${name}: se puede terminar desde cada punto de control`, () => {
@@ -91,8 +106,9 @@ for (const level of LEVELS) {
   })
 
   test(`${name}: los puntos de control están sobre suelo firme`, () => {
-    // A solas y, con dos jugadores, cada uno en su lado.
-    const starts = checkpoints.flatMap((point) => [point, startOf(point, 0, 2), startOf(point, 1, 2)])
+    // A solas y, con más, cada uno en su sitio.
+    const starts = checkpoints.flatMap((point) => [2, 3, 4].flatMap((players) =>
+      Array.from({ length: players }, (_, player) => startOf(point, player, players))))
     for (const point of [...starts, goal]) {
       const p = createPlayer(point)
       for (let i = 0; i < 60; i++) step(p, idle, boxes, DT)

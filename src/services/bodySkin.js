@@ -47,8 +47,8 @@ export const BODY_SKINS = [
   },
 ]
 
-// Con qué empieza cada jugador, hasta tres.
-const DEFAULTS = ['bisonte', 'cobra', 'coyote']
+// Con qué empieza cada jugador, hasta cuatro.
+const DEFAULTS = ['bisonte', 'cobra', 'coyote', 'lince']
 const find = (id, player) => BODY_SKINS.find((skin) => skin.id === id)
   ?? BODY_SKINS.find((skin) => skin.id === DEFAULTS[player])
 const findFace = (id) => FACES.find((face) => face.id === id) ?? null
@@ -75,7 +75,7 @@ const replace = (items, index, value) => items.map((item, i) => (i === index ? v
 let chosen = DEFAULTS.map((_, player) => find(read(KEY)[player], player))
 let faces = DEFAULTS.map((_, player) => findFace(read(FACES_KEY)[player]))
 
-/** Personaje de cada jugador (de 0 a 2). */
+/** Personaje de cada jugador (de 0 a 3). */
 export const getBodySkin = (player) => chosen[player]
 
 export function setBodySkin(player, id) {

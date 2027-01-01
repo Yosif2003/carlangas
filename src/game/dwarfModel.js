@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createAssembler, tint } from './assembler.js'
+import { copyBody, createAssembler, fuse, shadeWhole, tint } from './assembler.js'
 import { TIMES } from './dwarf.js'
 import { box, column, ellipsoid, strands, sweep } from './geometry.js'
 import { texture } from './textures.js'
@@ -152,6 +152,31 @@ function addAxe(add) {
   add('gold', ring(0.022, 0.006), [grip[0], grip[1], -0.368])
 }
 
+// Arco en la mano izquierda. Al levantar el brazo queda de pie delante de él.
+function addBow(add) {
+  const grip = -0.2
+  add('wood', sweep(
+    [[0, -0.05, -0.36], [0, -0.1, -0.33], [0, -0.17, -0.2], [0, grip, 0], [0, -0.17, 0.2], [0, -0.1, 0.33], [0, -0.05, 0.36]],
+    (t) => 0.008 + Math.sin(Math.PI * t) * 0.009, { steps: 34, radial: 10, tile: 0.1 },
+  ))
+  add('leather', new THREE.CylinderGeometry(0.02, 0.02, 0.09, 14).rotateX(Math.PI / 2), [0, grip, 0])
+  add('horn', new THREE.CylinderGeometry(0.0025, 0.0025, 0.7, 6).rotateX(Math.PI / 2), [0, -0.055, 0])
+  for (const z of [-0.36, 0.36]) add('gold', ellipsoid(0.013, 0.013, 0.017, 10, 8), [0, -0.05, z])
+}
+
+// Carcaj a la espalda, con sus flechas.
+function addQuiver(add) {
+  const turn = [0.25, 0, -0.45]
+  const at = [0.06, 0.72, 0.3]
+  add('leather', new THREE.CylinderGeometry(0.062, 0.05, 0.36, 20), at, turn)
+  for (const y of [-0.13, 0.16]) add('gold', ring(0.061, 0.007).rotateX(Math.PI / 2).translate(0, y, 0), at, turn)
+  for (let i = 0; i < 6; i++) {
+    const [x, z] = [Math.sin(i * 2.4) * 0.033, Math.cos(i * 2.4) * 0.033]
+    add('wood', new THREE.CylinderGeometry(0.005, 0.005, 0.2, 6).translate(x, 0.25 + (i % 3) * 0.015, z), at, turn)
+    for (const spin of [0, Math.PI / 2]) add('paint', tint(box(0.032, 0.06, 0.002, { round: 0.0008 }).rotateY(spin).translate(x, 0.33 + (i % 3) * 0.015, z), 0xf3e9d2), at, turn)
+  }
+}
+
 function addShield(add) {
   // Redondo, de tablas, sobre el antebrazo izquierdo.
   const profile = [[0, 0.03], [0.1, 0.026], [0.2, 0.01], [0.235, 0], [0.235, -0.014], [0.1, 0.008], [0, 0.012]]
@@ -180,8 +205,11 @@ function addLeg(add, side) {
   add('wood', box(0.15, 0.022, 0.255, { round: 0.008 }), [0, -0.369, -0.04])
 }
 
-/** Molde del que salen todos: comparten geometría y cada uno lleva sus colores. */
-export function createDwarfMold(reflections) {
+/**
+ * Molde del que salen todos: comparten geometría y cada uno lleva sus colores. Con `bow`
+ * llevan arco y carcaj en lugar de hacha y escudo.
+ */
+export function createDwarfMold(reflections, bow) {
   const surface = (name, color, bumpScale, roughness, extra) =>
     new THREE.MeshStandardMaterial({ color, roughness, bumpScale, ...(name && texture(name)), ...extra })
   const metal = { metalness: 0.9, envMap: reflections }
@@ -212,16 +240,18 @@ export function createDwarfMold(reflections) {
   const pelvis = joint('pelvis', mold, 0, HIP)
   const torso = joint('torso', pelvis, 0, -HIP)
   addBody(on(torso))
+  if (bow) addQuiver(on(torso))
   addHead(on(joint('head', torso, 0, 0.965, -0.02)))
   for (const [name, side] of [['left', -1], ['right', 1]]) {
     const shoulder = joint(`${name}Shoulder`, torso, side * 0.255, SHOULDER)
     const elbow = joint(`${name}Elbow`, shoulder, 0, ELBOW)
     addArm(on(shoulder), on(elbow), side)
-    if (side > 0) addAxe(on(elbow))
-    else addShield(on(elbow))
+    if (side > 0 && !bow) addAxe(on(elbow))
+    if (side < 0) (bow ? addBow : addShield)(on(elbow))
     addLeg(on(joint(`${name}Hip`, mold, side * 0.115, HIP)), side)
   }
   finish()
+  shadeWhole(fuse(mold, 1.3))
 
   return {
     /** Un enano nuevo; `index` decide sus colores. */
@@ -232,10 +262,10 @@ export function createDwarfMold(reflections) {
         if (look[name]) copy.color.set(look[name])
         return [name, copy]
       }))
-      const group = mold.clone(true)
+      const group = copyBody(mold)
       const keys = new Map(Object.entries(names).map(([name, material]) => [material, name]))
       group.traverse((object) => {
-        if (object.isMesh) object.material = own[keys.get(object.material)]
+        if (object.isMesh && !object.userData.shade) object.material = own[keys.get(object.material)]
       })
       return createDwarfFigure(group, Object.values(own))
     },
@@ -259,6 +289,12 @@ function createDwarfFigure(group, materials) {
     // right y left: [hombro, codo]; lean: tronco hacia delante.
     const swing = Math.sin(phase) * stride
     const rest = { right: [0.35 - swing * 0.3, 0.75], left: [0.55 + swing * 0.2, 1.1], lean: -0.05 - stride * 0.1, twist: 0, tip: 0, nod: breath * 0.03 }
+    if (state === 'aim') {
+      // Estira el brazo del arco y va tensando la cuerda.
+      const draw = Math.min(time / (TIMES.aim * 0.7), 1)
+      return { ...rest, left: [1.57, 0.02], right: [1.35 - draw * 0.25, 0.5 + draw * 1.5], lean: 0.05, twist: 0.25 }
+    }
+    if (state === 'reload') return { ...rest, left: [1.1, 0.3], right: time < 0.15 ? [0.9, 1.9] : [-0.5, 1.6], lean: 0 }
     if (state === 'chase') return { ...rest, right: [1.1 - swing * 0.35, 1.0], lean: -0.18 }
     if (state === 'windup') return { ...rest, right: [2.7, 0.9], left: [0.9, 1.2], lean: 0.2, twist: -0.35 }
     if (state === 'recover') {
@@ -304,7 +340,7 @@ function createDwarfFigure(group, materials) {
         ease(arms[name][1], 'x', target[name][1])
       }
       // El escudo va delante del cuerpo.
-      ease(arms.left[0], 'y', -0.5)
+      ease(arms.left[0], 'y', state === 'aim' || state === 'reload' ? 0 : -0.5)
       ease(arms.right[0], 'z', 0.12)
       hips.forEach((hip, i) => ease(hip, 'x', Math.sin(phase + i * Math.PI) * stride * 0.75))
       ease(pelvis, 'x', target.lean)

@@ -17,7 +17,7 @@ export default function LevelSelect({ players, initialLevel, onSelect, onBack })
   })
 
   return (
-    <main className="screen">
+    <main className="screen levels">
       <h1 className="panel-title">Niveles</h1>
       <Menu
         items={[...items, { id: 'back', label: 'Volver' }]}

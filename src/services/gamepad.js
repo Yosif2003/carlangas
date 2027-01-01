@@ -77,12 +77,12 @@ export function setPadOwner(player) {
 }
 
 /**
- * Jugador al que le toca el mando número `order`. Jugando solo, todos son suyos; con tres,
- * el primero es para el 3, que no tiene teclas.
+ * Jugador al que le toca el mando número `order`. Jugando solo, todos son suyos; con más
+ * de dos, los primeros son para el 3 y el 4, que no tienen teclas.
  */
 export const ownerOf = (order, players) => {
   if (players === 1) return 0
-  return ((players === 3 ? 2 : owner) + order) % players
+  return ((players > 2 ? 2 : owner) + order) % players
 }
 
 /** Mandos que maneja un jugador. */
