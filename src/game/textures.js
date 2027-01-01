@@ -1,0 +1,233 @@
+import * as THREE from 'three'
+
+// Texturas generadas por código: ninguna se descarga. Cada una da el color (que
+// se multiplica por el del material) y el relieve.
+const SIZE = 256
+
+const random = (() => {
+  let seed = 20261
+  return Float32Array.from({ length: 65536 }, () => {
+    seed = (seed * 16807) % 2147483647
+    return seed / 2147483647
+  })
+})()
+const cell = (x, y, seed) => random[(x * 73 + y * 9277 + seed * 3571) & 65535]
+const fade = (t) => t * t * (3 - 2 * t)
+
+// Ruido suave que se repite sin costuras cada `px` por `py` celdas.
+function noise(u, v, px, py, seed) {
+  const x = u * px
+  const y = v * py
+  const x0 = Math.floor(x)
+  const y0 = Math.floor(y)
+  const fx = fade(x - x0)
+  const fy = fade(y - y0)
+  const x1 = (x0 + 1) % px
+  const y1 = (y0 + 1) % py
+  const top = cell(x0 % px, y0 % py, seed) * (1 - fx) + cell(x1, y0 % py, seed) * fx
+  const bottom = cell(x0 % px, y1, seed) * (1 - fx) + cell(x1, y1, seed) * fx
+  return top * (1 - fy) + bottom * fy
+}
+
+function layers(u, v, px, py, octaves, seed) {
+  let sum = 0
+  let weight = 0.5
+  for (let i = 0; i < octaves; i++) {
+    sum += noise(u, v, px << i, py << i, seed + i) * weight
+    weight /= 2
+  }
+  return sum / (1 - weight * 2)
+}
+
+// Distancia al punto más cercano y al segundo: dibuja celdas como las del cuero.
+function cells(u, v, count, seed) {
+  const x = u * count
+  const y = v * count
+  let first = 9
+  let second = 9
+  for (let j = -1; j <= 1; j++) {
+    for (let i = -1; i <= 1; i++) {
+      const cx = Math.floor(x) + i
+      const cy = Math.floor(y) + j
+      const wx = (cx + count) % count
+      const wy = (cy + count) % count
+      const d = Math.hypot(cx + cell(wx, wy, seed) - x, cy + cell(wx, wy, seed + 5) - y)
+      if (d < first) [first, second] = [d, first]
+      else if (d < second) second = d
+    }
+  }
+  return second - first
+}
+
+const wave = (t) => 0.5 + 0.5 * Math.sin(t * Math.PI * 2)
+const line = (t, at, width) => Math.max(0, 1 - Math.abs(t - at) / width)
+const gray = (shade, height) => [shade, shade, shade, height]
+
+// (u, v) de 0 a 1 → [rojo, verde, azul, relieve]
+const PAINT = {
+  skin(u, v) {
+    const spots = layers(u, v, 5, 5, 3, 1)
+    const pores = noise(u, v, 90, 90, 9)
+    const shade = 0.86 + spots * 0.14 - pores * 0.05
+    return [shade + 0.04, shade - spots * 0.05, shade - spots * 0.07, 0.5 + pores * 0.3 + spots * 0.2]
+  },
+  // Falange: piel con los pliegues de las articulaciones en los extremos.
+  finger(u, v) {
+    const [r, g, b, h] = PAINT.skin(u, v)
+    const wobble = (noise(u, v, 8, 2, 30) - 0.5) * 0.03
+    const folds = [0.2, 0.27, 0.34, 0.7, 0.77].reduce((sum, at) => sum + line(v + wobble, at, 0.02), 0)
+    const dark = Math.min(folds, 1) * 0.16
+    return [r - dark * 0.7, g - dark, b - dark, h - folds * 0.5]
+  },
+  leather(u, v) {
+    const grain = Math.min(cells(u, v, 26, 3) * 2.2, 1)
+    const wear = layers(u, v, 4, 4, 3, 12)
+    return gray(0.66 + grain * 0.2 + wear * 0.2, grain * 0.8 + wear * 0.2)
+  },
+  // Punto de sudadera, con canales verticales.
+  cloth(u, v) {
+    const column = Math.abs(((u * 40) % 1) - 0.5) * 2
+    const stitch = wave(v * 56 + column * 0.45)
+    const wear = layers(u, v, 4, 4, 3, 21)
+    return gray(0.72 + stitch * (1 - column * 0.5) * 0.16 + wear * 0.16, stitch * 0.5 + (1 - column) * 0.5)
+  },
+  rib(u, v) {
+    const rib = wave(u * 30)
+    return gray(0.66 + rib * 0.26 + noise(u, v, 60, 60, 4) * 0.08, rib)
+  },
+  // Venda enrollada: vueltas en diagonal y trama fina.
+  bandage(u, v) {
+    const turn = (v * 6 + u) % 1
+    const weave = wave(u * 70) * wave(v * 70)
+    const edge = Math.max(line(turn, 0.02, 0.06), line(turn, 0.98, 0.04))
+    return gray(0.9 - edge * 0.34 - weave * 0.08 + layers(u, v, 5, 5, 2, 8) * 0.08, turn * 0.6 + weave * 0.15)
+  },
+  // Veta a lo largo de u.
+  wood(u, v) {
+    const bend = layers(u, v, 2, 5, 3, 40)
+    const ring = wave(v * 7 + bend * 2.6)
+    const fiber = noise(u, v, 8, 120, 44)
+    const shade = 0.56 + ring * 0.26 + fiber * 0.18
+    return [shade + 0.03, shade, shade - 0.05, ring * 0.35 + fiber * 0.65]
+  },
+  bark(u, v) {
+    const crack = Math.abs(layers(u, v, 9, 2, 4, 50) - 0.5) * 4
+    return gray(0.5 + Math.min(crack, 1) * 0.45, Math.min(crack, 1))
+  },
+  // Acero cepillado a lo largo de u.
+  steel(u, v) {
+    const streak = noise(u, v, 3, 128, 60) * 0.6 + noise(u, v, 9, 64, 61) * 0.4
+    return gray(0.8 + streak * 0.2, streak)
+  },
+  // Estratos horizontales con grietas.
+  rock(u, v) {
+    const bend = layers(u, v, 3, 3, 3, 70)
+    const strata = noise(0.5, (v + bend * 0.12) % 1, 1, 14, 71)
+    const grain = layers(u, v, 14, 14, 4, 72)
+    const crack = 1 - Math.min(Math.abs(layers(u, v, 4, 5, 4, 73) - 0.5) * 16, 1)
+    const shade = 0.58 + strata * 0.2 + grain * 0.3 - crack * 0.24
+    return [shade + strata * 0.05, shade, shade - strata * 0.05, strata * 0.35 + grain * 0.65 - crack * 0.7]
+  },
+  grass(u, v) {
+    const patch = layers(u, v, 4, 4, 4, 80)
+    const blades = noise(u, v, 110, 46, 81) * 0.5 + noise(u, v, 46, 110, 82) * 0.5
+    const shade = 0.56 + patch * 0.3 + blades * 0.3
+    return [shade + patch * 0.1, shade + 0.03, shade - patch * 0.16, blades]
+  },
+  snow(u, v) {
+    const drift = layers(u, v, 3, 5, 4, 90)
+    const grain = noise(u, v, 120, 120, 91)
+    const shade = 0.86 + drift * 0.12 + grain * 0.05
+    return [shade - 0.03, shade, shade + 0.03, drift * 0.8 + grain * 0.2]
+  },
+  // Losas del borde de cada plataforma.
+  paver(u, v) {
+    const along = u * 3
+    const gap = Math.min(Math.min(along % 1, 1 - (along % 1)) * 9, 1)
+    const grain = layers(u, v, 10, 10, 3, 100)
+    const tone = cell(Math.floor(along), 0, 101) * 0.12
+    return gray(0.5 + gap * 0.24 + grain * 0.2 + tone, gap * 0.7 + grain * 0.3)
+  },
+  needles(u, v) {
+    const streak = noise(u, v, 48, 5, 110)
+    const tuft = layers(u, v, 10, 6, 3, 111)
+    return gray(0.5 + streak * 0.28 + tuft * 0.3, streak * 0.6 + tuft * 0.4)
+  },
+}
+
+const cache = new Map()
+
+function paint(name) {
+  const color = new Uint8ClampedArray(SIZE * SIZE * 4)
+  const relief = new Uint8ClampedArray(SIZE * SIZE * 4)
+  for (let y = 0, i = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++, i += 4) {
+      const [r, g, b, h] = PAINT[name](x / SIZE, 1 - (y + 1) / SIZE)
+      color.set([r * 255, g * 255, b * 255, 255], i)
+      relief.set([h * 255, h * 255, h * 255, 255], i)
+    }
+  }
+  return [color, relief].map((pixels) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = SIZE
+    canvas.getContext('2d').putImageData(new ImageData(pixels, SIZE, SIZE), 0, 0)
+    return canvas
+  })
+}
+
+/** Devuelve { map, bumpMap } para un material, repetidas `x` por `y` veces. */
+export function texture(name, x = 1, y = 1) {
+  const key = `${name} ${x} ${y}`
+  if (!cache.has(key)) {
+    if (!cache.has(name)) cache.set(name, { canvases: paint(name) })
+    const [map, bumpMap] = cache.get(name).canvases.map((canvas) => {
+      const image = new THREE.CanvasTexture(canvas)
+      image.wrapS = image.wrapT = THREE.RepeatWrapping
+      image.repeat.set(x, y)
+      image.anisotropy = 8
+      return image
+    })
+    map.colorSpace = THREE.SRGBColorSpace
+    cache.set(key, { map, bumpMap })
+  }
+  return cache.get(key)
+}
+
+/** Libera la memoria de la gráfica. Se vuelven a subir solas si hacen falta. */
+export function releaseTextures() {
+  for (const { map, bumpMap } of cache.values()) {
+    map?.dispose()
+    bumpMap?.dispose()
+  }
+}
+
+// Cielo y suelo borrosos que se reflejan en el acero.
+export function createReflections(renderer) {
+  const scene = new THREE.Scene()
+  const geometry = new THREE.SphereGeometry(10, 32, 16)
+  const colors = []
+  const color = new THREE.Color()
+  const [ground, horizon, zenith] = [0x4f5b46, 0xf4f8fa, 0x3d7fb5].map((hex) => new THREE.Color(hex))
+  for (let i = 0; i < geometry.attributes.position.count; i++) {
+    const height = geometry.attributes.position.getY(i) / 10
+    color.lerpColors(horizon, height > 0 ? zenith : ground, Math.min(Math.abs(height) * 1.8, 1))
+    colors.push(color.r, color.g, color.b)
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  const sky = new THREE.Mesh(
+    geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }),
+  )
+  const sun = new THREE.Mesh(
+    new THREE.SphereGeometry(1.3, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 8, 6.5) }),
+  )
+  sun.position.set(4, 7, 4)
+  scene.add(sky, sun)
+  const generator = new THREE.PMREMGenerator(renderer)
+  const { texture: reflections } = generator.fromScene(scene, 0.02)
+  generator.dispose()
+  for (const mesh of [sky, sun]) {
+    mesh.geometry.dispose()
+    mesh.material.dispose()
+  }
+  return reflections
+}

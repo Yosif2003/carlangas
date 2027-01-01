@@ -1,0 +1,153 @@
+import { inputsOf, readPad, vibrate } from '../services/gamepad.js'
+import { createPhoneReader } from '../services/phoneInput.js'
+import { getPhoneInput, getPhones, phoneSlots, subscribePhones, vibratePhone } from '../services/phones.js'
+
+const MOUSE_SPEED = 0.0024
+const KEY_TURN = 2.6 // radianes por segundo
+const KEY_TURN_START = 0.9 // empieza despacio para poder apuntar
+const STICK_TURN = { x: 3.4, y: 2.2 }
+const PHONE_TURN = 0.0065 // radianes por píxel arrastrado
+
+// Teclas de cada jugador, por posición en el teclado. Se evitan Mayús y Control:
+// Windows y el navegador tienen atajos con ellas.
+const SOLO = {
+  forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'], jump: ['Space'],
+  attack: ['KeyE'], trick: ['KeyF'],
+  turnLeft: ['ArrowLeft'], turnRight: ['ArrowRight'], lookUp: ['ArrowUp'], lookDown: ['ArrowDown'],
+}
+const FIRST = { ...SOLO, turnLeft: [], turnRight: [], lookUp: [], lookDown: [] }
+const SECOND = {
+  forward: ['ArrowUp'], back: ['ArrowDown'], left: [], right: [], jump: ['Enter', 'Numpad0', 'NumpadEnter'],
+  attack: ['KeyI'], trick: ['KeyP'],
+  turnLeft: ['ArrowLeft'], turnRight: ['ArrowRight'], lookUp: ['KeyO'], lookDown: ['KeyL'],
+}
+const ACTIONS = ['jump', 'attack', 'trick']
+const PAD_ACTIONS = {
+  jump: ['cross'], attack: ['square', 'r2', 'r1'], trick: ['triangle', 'l1'], pause: ['options'],
+}
+
+/** Junta teclado, ratón, mandos y móviles en una sola entrada por jugador. */
+export function createControls({ canvas, players, isPlaying, onPause, signal }) {
+  const layouts = players === 2 ? [FIRST, SECOND] : [SOLO]
+  const held = new Set()
+  const mouse = { x: 0, y: 0 }
+  const pressed = layouts.map(() => new Set())
+  const turning = layouts.map(() => 0)
+  const padBefore = new Map()
+  const phones = [createPhoneReader(), createPhoneReader()]
+  const on = (target, name, handler) => target.addEventListener(name, handler, { signal })
+  const locked = () => document.pointerLockElement === canvas
+
+  function snapshotPads() {
+    padBefore.clear()
+    layouts.forEach((_, player) => {
+      for (const pad of inputsOf(player, players)) padBefore.set(pad.index, readPad(pad))
+    })
+  }
+
+  function clear() {
+    held.clear()
+    mouse.x = mouse.y = 0
+    pressed.forEach((set) => set.clear())
+    // Lo que ya estuviera pulsado en el mando no cuenta como una pulsación nueva.
+    snapshotPads()
+    phones.forEach((phone, slot) => phone.skip(getPhoneInput(slot)))
+  }
+
+  on(window, 'keydown', (event) => {
+    if (!isPlaying()) return
+    if (event.code === 'Escape') onPause()
+    layouts.forEach((layout, player) => {
+      if (!Object.values(layout).some((codes) => codes.includes(event.code))) return
+      event.preventDefault()
+      held.add(event.code)
+      if (event.repeat) return
+      for (const action of ACTIONS) {
+        if (layout[action].includes(event.code)) pressed[player].add(action)
+      }
+    })
+  })
+  on(window, 'keyup', (event) => held.delete(event.code))
+  on(window, 'blur', onPause)
+  on(window, 'gamepaddisconnected', onPause)
+  let connected = getPhones().connected
+  signal.addEventListener('abort', subscribePhones(() => {
+    const before = connected
+    connected = getPhones().connected
+    if (before.some((online, slot) => online && !connected[slot])) onPause()
+  }))
+  on(document, 'mousemove', (event) => {
+    if (!isPlaying() || (!locked() && event.buttons === 0)) return
+    mouse.x += event.movementX
+    mouse.y += event.movementY
+  })
+  on(canvas, 'mousedown', (event) => {
+    if (isPlaying() && locked() && event.button === 0) pressed[0].add('attack')
+  })
+
+  return {
+    clear,
+    /** Lo que quiere hacer un jugador en este fotograma. turn y tilt van en radianes. */
+    read(player, dt) {
+      const layout = layouts[player]
+      const down = (name) => layout[name].some((code) => held.has(code))
+      const input = {
+        side: down('right') - down('left'),
+        ahead: down('forward') - down('back'),
+        turn: 0,
+        tilt: 0,
+        jump: down('jump'),
+        pressed: new Set(pressed[player]),
+      }
+      pressed[player].clear()
+
+      const keyTurn = down('turnLeft') - down('turnRight')
+      turning[player] = keyTurn ? turning[player] + dt : 0
+      const speed = Math.min(KEY_TURN_START + turning[player] * 6, KEY_TURN)
+      input.turn += keyTurn * speed * dt
+      input.tilt += (down('lookDown') - down('lookUp')) * 1.4 * dt
+      if (player === 0) {
+        input.turn -= mouse.x * MOUSE_SPEED
+        input.tilt += mouse.y * MOUSE_SPEED
+        mouse.x = mouse.y = 0
+      }
+
+      for (const pad of inputsOf(player, players)) {
+        const now = readPad(pad)
+        const before = padBefore.get(pad.index) ?? now
+        input.side += now.left.x
+        input.ahead -= now.left.y
+        // Curva suave: cerca del centro se apunta con precisión.
+        input.turn -= now.right.x * Math.abs(now.right.x) * STICK_TURN.x * dt
+        input.tilt += now.right.y * Math.abs(now.right.y) * STICK_TURN.y * dt
+        input.jump ||= now.buttons.cross
+        for (const [action, buttons] of Object.entries(PAD_ACTIONS)) {
+          if (buttons.some((name) => now.buttons[name] && !before.buttons[name])) input.pressed.add(action)
+        }
+        padBefore.set(pad.index, now)
+      }
+
+      for (const slot of phoneSlots(player, players)) {
+        const phone = phones[slot].read(getPhoneInput(slot))
+        if (!phone) continue
+        input.side += phone.x
+        input.ahead -= phone.y
+        input.turn -= phone.lookX * PHONE_TURN
+        input.tilt += phone.lookY * PHONE_TURN
+        input.jump ||= phone.held
+        for (const action of phone.pressed) input.pressed.add(action)
+      }
+
+      const length = Math.hypot(input.side, input.ahead)
+      if (length > 1) {
+        input.side /= length
+        input.ahead /= length
+      }
+      return input
+    },
+    vibrate(player, strength, duration) {
+      for (const pad of inputsOf(player, players)) vibrate(pad, strength, duration)
+      for (const slot of phoneSlots(player, players)) vibratePhone(slot, duration)
+    },
+  }
+}

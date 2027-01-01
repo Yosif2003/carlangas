@@ -1,0 +1,56 @@
+.game, .game-view { position: fixed; inset: 0; }
+.game { overflow: auto; background: var(--sky); }
+.game-view canvas { display: block; }
+
+.overlay { background: rgb(6 35 42 / 55%); }
+
+.hud { position: absolute; inset: 0; pointer-events: none; }
+.hud p { position: absolute; background: var(--night); }
+
+.clock {
+  top: 1rem;
+  left: 1rem;
+  min-width: 8.2rem;
+  padding: 0.3em 0.6em;
+  font-family: 'Bungee', sans-serif;
+  color: var(--mustard);
+}
+
+.game-hint {
+  bottom: 1.5rem;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  text-align: center;
+  padding: 0.3em 0.8em;
+  transform: translateX(-50%);
+}
+
+/* Pantalla partida */
+.hud-player { position: absolute; inset: 0; }
+.hud-duo .hud-player { width: 50%; }
+.hud-duo .player-2 { left: 50%; border-left: 4px solid var(--night); }
+.hud-duo .clock { left: 50%; transform: translateX(-50%); text-align: center; }
+.race {
+  position: absolute;
+  top: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: min(14rem, calc(100% - 7.5rem));
+  padding: 0.3em 0.6em;
+  background: var(--night);
+}
+.player-1 .race { left: 1rem; }
+.player-2 .race { right: 1rem; }
+progress { appearance: none; flex: 1; min-width: 0; height: 0.6rem; border: 0; background: var(--sky); }
+progress::-webkit-progress-bar { background: var(--sky); }
+progress::-webkit-progress-value { background: var(--player); }
+progress::-moz-progress-bar { background: var(--player); }
+
+.controls-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 1.25rem 2.5rem; }
+.controls-duo section { display: grid; align-content: start; gap: 0.35rem; }
+
+.result { font-family: 'Bungee', sans-serif; font-size: 2.5rem; line-height: 1.2; color: var(--mustard); }
+.result span { display: block; font: 500 1.375rem/1.4 'Barlow Condensed', sans-serif; color: var(--cream); }
+.devices { color: var(--mustard); }
